@@ -1,0 +1,182 @@
+{
+  "cli/cmd/3dl/golden_test.go": {
+    "mtime": 1793279901.9532661,
+    "ast_hash": "f6b5bbc91536ba6ded9b4e16b513d7a9",
+    "semantic_hash": "f6b5bbc91536ba6ded9b4e16b513d7a9"
+  },
+  "cli/cmd/3dl/main.go": {
+    "mtime": 1793279816.2105894,
+    "ast_hash": "bcbf2598111d082ed7292ab3c2ff4d46",
+    "semantic_hash": "bcbf2598111d082ed7292ab3c2ff4d46"
+  },
+  "cli/cmd/3dl/scaffold.go": {
+    "mtime": 1784035759.3025687,
+    "ast_hash": "f3b41221eeef8bb2f26ccf17e4f7c9f6",
+    "semantic_hash": "f3b41221eeef8bb2f26ccf17e4f7c9f6"
+  },
+  "cli/cmd/3dl/testdata/fixture/black_list.py": {
+    "mtime": 1784028345.105924,
+    "ast_hash": "66f2ddb6b446f5de410b0c467d54d02e",
+    "semantic_hash": "66f2ddb6b446f5de410b0c467d54d02e"
+  },
+  "cli/cmd/3dl/testdata/fixture/main.go": {
+    "mtime": 1784028343.345605,
+    "ast_hash": "eea68a0da761cd5b509fc4ffced8ff34",
+    "semantic_hash": "eea68a0da761cd5b509fc4ffced8ff34"
+  },
+  "cli/cmd/3dl/testdata/fixture/sub/svc.go": {
+    "mtime": 1784028347.5369227,
+    "ast_hash": "372c6ca453bc489e4f4ee9724f9a7a29",
+    "semantic_hash": "372c6ca453bc489e4f4ee9724f9a7a29"
+  },
+  "cli/cmd/3dl/testdata/golden.json": {
+    "mtime": 1793279909.008075,
+    "ast_hash": "1bcba84d6b404c9824229551cb875868",
+    "semantic_hash": "1bcba84d6b404c9824229551cb875868"
+  },
+  "cli/go.mod": {
+    "mtime": 1784035722.659963,
+    "ast_hash": "e51d5ba2a290bc0a07bc32a1be981709",
+    "semantic_hash": "e51d5ba2a290bc0a07bc32a1be981709"
+  },
+  "cli/pkg/diff/diff.go": {
+    "mtime": 1793280007.8117344,
+    "ast_hash": "435e46a0122f93d665dd87ad65065c5b",
+    "semantic_hash": "435e46a0122f93d665dd87ad65065c5b"
+  },
+  "cli/pkg/diff/diff_test.go": {
+    "mtime": 1793279681.330061,
+    "ast_hash": "86ba21022c9673da1dbee6ed94d158b7",
+    "semantic_hash": "86ba21022c9673da1dbee6ed94d158b7"
+  },
+  "cli/pkg/engine/engine.go": {
+    "mtime": 1784035722.7094057,
+    "ast_hash": "f65a69128678eeafc830d96c34961114",
+    "semantic_hash": "f65a69128678eeafc830d96c34961114"
+  },
+  "cli/pkg/report/report.go": {
+    "mtime": 1784035722.759336,
+    "ast_hash": "df746b3178da2d436730e4cdd0075ead",
+    "semantic_hash": "df746b3178da2d436730e4cdd0075ead"
+  },
+  "cli/pkg/rules/vocab/vocab.go": {
+    "mtime": 1793279830.091183,
+    "ast_hash": "08077cfd0d3630a31e440f96881e8ce2",
+    "semantic_hash": "08077cfd0d3630a31e440f96881e8ce2"
+  },
+  "cli/pkg/rules/vocab/vocab_test.go": {
+    "mtime": 1793279781.617961,
+    "ast_hash": "6e8423411f92e642a78a3528183eade1",
+    "semantic_hash": "6e8423411f92e642a78a3528183eade1"
+  },
+  "cli/pkg/scan/scan.go": {
+    "mtime": 1793279738.9445863,
+    "ast_hash": "dce0255819a7446ebf441f31c5d06cfc",
+    "semantic_hash": "dce0255819a7446ebf441f31c5d06cfc"
+  },
+  "cli/pkg/scan/scan_test.go": {
+    "mtime": 1793279752.981952,
+    "ast_hash": "940c3b4170340177b6b58e455e9f2795",
+    "semantic_hash": "940c3b4170340177b6b58e455e9f2795"
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1794754495.321345,
+    "ast_hash": "71a8b8b7c55de4b408b8b90644d379f8",
+    "semantic_hash": "71a8b8b7c55de4b408b8b90644d379f8"
+  },
+  ".github/workflows/deploy-website.yml": {
+    "mtime": 1794754531.0149906,
+    "ast_hash": "0ad179e9d4e6bc652dcd1237a41e3239",
+    "semantic_hash": "0ad179e9d4e6bc652dcd1237a41e3239"
+  },
+  ".glossary.yml": {
+    "mtime": 1784035578.1978912,
+    "ast_hash": "619282816e5534be4852b080bc8dc1c1",
+    "semantic_hash": "619282816e5534be4852b080bc8dc1c1"
+  },
+  "README.md": {
+    "mtime": 1784038507.7256098,
+    "ast_hash": "a61770acdc2015601e22ce1a96f6e48e",
+    "semantic_hash": "a61770acdc2015601e22ce1a96f6e48e"
+  },
+  "cli/README.md": {
+    "mtime": 1793280060.3280778,
+    "ast_hash": "5b322e6b981a964ef97bb1ce2b62afc4",
+    "semantic_hash": "5b322e6b981a964ef97bb1ce2b62afc4"
+  },
+  "cli/cmd/3dl/testdata/fixture/.glossary.yml": {
+    "mtime": 1784028342.0132856,
+    "ast_hash": "781217a87197992f9ddbdca4f7ab7861",
+    "semantic_hash": "781217a87197992f9ddbdca4f7ab7861"
+  },
+  "cli/cmd/3dl/testdata/fixture/notes.md": {
+    "mtime": 1784028344.3857987,
+    "ast_hash": "2de00df7e2ce043346473bed509936ba",
+    "semantic_hash": "2de00df7e2ce043346473bed509936ba"
+  },
+  "cli/cmd/3dl/testdata/fixture/skipme/skip.md": {
+    "mtime": 1784028348.854271,
+    "ast_hash": "00a7713180130a4b2e1a0a1a4c1085ff",
+    "semantic_hash": "00a7713180130a4b2e1a0a1a4c1085ff"
+  },
+  "cli/cmd/3dl/testdata/fixture/sub/.glossary.yml": {
+    "mtime": 1784028346.543853,
+    "ast_hash": "af2c1f2e95c445aa2f8a9b6b60ecdf0e",
+    "semantic_hash": "af2c1f2e95c445aa2f8a9b6b60ecdf0e"
+  },
+  "cli/cmd/3dl/testdata/golden.txt": {
+    "mtime": 1793279908.994609,
+    "ast_hash": "87b526cfdb05369e99e5a4a6a5525d04",
+    "semantic_hash": "87b526cfdb05369e99e5a4a6a5525d04"
+  },
+  "docs/SPEC.md": {
+    "mtime": 1793280061.3288832,
+    "ast_hash": "dc2207ca35f03d4c00ead30fe1e08aeb",
+    "semantic_hash": "dc2207ca35f03d4c00ead30fe1e08aeb"
+  },
+  "github-action/README.md": {
+    "mtime": 1793280062.9802935,
+    "ast_hash": "fbc9b9cbc7aa5a2b2cff11fcc9217439",
+    "semantic_hash": "fbc9b9cbc7aa5a2b2cff11fcc9217439"
+  },
+  "github-action/action.yml": {
+    "mtime": 1793280029.6445303,
+    "ast_hash": "35a2bafa1e73ad766356e5b552c319e8",
+    "semantic_hash": "35a2bafa1e73ad766356e5b552c319e8"
+  },
+  "website/README.md": {
+    "mtime": 1784029013.4550097,
+    "ast_hash": "4e73d2358ef5b3e0205038fbf60010a9",
+    "semantic_hash": "4e73d2358ef5b3e0205038fbf60010a9"
+  },
+  "website/index.html": {
+    "mtime": 1793824189.9977653,
+    "ast_hash": "37358c44c94b368732f27141b860cdd7",
+    "semantic_hash": "37358c44c94b368732f27141b860cdd7"
+  },
+  "website/logo.svg": {
+    "mtime": 1784036264.6424344,
+    "ast_hash": "323c1716ae7b3a4ea83564dc1a3029b3",
+    "semantic_hash": "323c1716ae7b3a4ea83564dc1a3029b3"
+  },
+  "cli/cmd/3dl/cli_test.go": {
+    "mtime": 1793279976.1323187,
+    "ast_hash": "9a05e1511db1addf7afe92bd98eafc9c",
+    "semantic_hash": "9a05e1511db1addf7afe92bd98eafc9c"
+  },
+  "cli/pkg/engine/engine_test.go": {
+    "mtime": 1793279989.3398957,
+    "ast_hash": "24a9b32a72be5f65c0738bd370e9fd0a",
+    "semantic_hash": "24a9b32a72be5f65c0738bd370e9fd0a"
+  },
+  "cli/pkg/report/report_test.go": {
+    "mtime": 1793279959.6275177,
+    "ast_hash": "1c28b13b319c5d8fae2f7f0076edb44a",
+    "semantic_hash": "1c28b13b319c5d8fae2f7f0076edb44a"
+  },
+  "STATUS.md": {
+    "mtime": 1794754765.078656,
+    "ast_hash": "18cc85b2230ea264643838c34cb2a7d8",
+    "semantic_hash": "18cc85b2230ea264643838c34cb2a7d8"
+  }
+}
