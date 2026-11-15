@@ -1,0 +1,24 @@
+# STATUS — 3d-linter
+
+**Status:** Active development
+**Last updated:** 2026-07-14
+**Stack:** Go (CLI engine) + composite GitHub Action + static HTML website (no build step)
+**Repo:** master · clean
+
+## Description
+3D-Linter is a deterministic vocabulary gate for pull requests: it reads a `.glossary.yml` of canonical domain terms and forbidden synonyms, then fails PRs that introduce avoided terms in diff-only mode. The one architectural law: the gate is deterministic and offline; any AI-assisted features are advisory only, never in the blocking path.
+
+## Key files
+- `cli/` — the `3dl` Go CLI; the whole engine (scanning, rule packs, diff mapping, reporting) lives here
+- `github-action/` — thin composite GitHub Action wrapping the CLI for inline PR annotations
+- `docs/SPEC.md` — the product spec / behavioral contract
+- `website/` — static marketing site (zero JS, no build step)
+- `.glossary.yml` — the project's own glossary (dogfoods the tool on itself)
+
+## Notes
+- v0 is implemented: glossary loading (multi-glossary, nearest-ancestor), regex token scanner, diff-only gating, reasoned suppressions, text/json/sarif/github output, GitHub Action, and a golden-output determinism test.
+- Project name is still an open item (SPEC §8) — needs settling before the GitHub Action can be published to the Marketplace.
+- Deliberately not yet built: Contextive import, tree-sitter declaration awareness, `3dl fix`, pre-commit/GitLab recipes, IDE surface, Advisor (AI) features.
+
+---
+*Maintained for the workspaces dashboard. Update the fields above when project state changes.*
