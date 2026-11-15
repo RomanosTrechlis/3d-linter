@@ -59,8 +59,9 @@ type Glossary struct {
 	Scope Scope  `yaml:"scope"`
 	Terms []Term `yaml:"terms"`
 
-	Dir  string `yaml:"-"` // slash dir relative to scan root ("" = root)
-	Path string `yaml:"-"` // for error messages
+	Dir      string   `yaml:"-"` // slash dir relative to scan root ("" = root)
+	Path     string   `yaml:"-"` // for error messages
+	Warnings []string `yaml:"-"` // non-fatal glossary problems, shown by the CLI on stderr
 }
 
 // Load reads one glossary file. dir is its directory relative to the scan root.
@@ -78,6 +79,12 @@ func Load(path, dir string) (*Glossary, error) {
 	for i, t := range g.Terms {
 		if strings.TrimSpace(t.Use) == "" {
 			return nil, fmt.Errorf("%s: terms[%d] is missing `use`", path, i)
+		}
+		for _, w := range t.Avoid {
+			if k := scan.Key(w); strings.HasSuffix(k, "s") && !strings.HasSuffix(k, "ss") {
+				g.Warnings = append(g.Warnings, fmt.Sprintf(
+					"%s: avoid %q ends in \"s\" and matches only that exact form — if it is a plural, list the singular (plurals match automatically)", path, w))
+			}
 		}
 	}
 	return g, nil
@@ -145,7 +152,7 @@ func New(gs []*Glossary) *Pack {
 			t := &g.Terms[i]
 			uk[scan.Key(t.Use)] = true
 			for _, w := range t.Avoid {
-				for _, v := range variants(scan.Key(w)) {
+				for _, v := range plurals(scan.Key(w)) {
 					if _, dup := m[v]; !dup {
 						m[v] = hit{term: t, avoid: w}
 					}
@@ -277,19 +284,28 @@ func allowFor(allows []scan.Allow, tok scan.Token) *scan.Allow {
 	return nil
 }
 
-// variants expands a normalized key to its trivial plural/singular forms
-// (F5: `user`/`users` — nothing fancier, precision over recall).
-// ponytail: s/es/ies only; stemming is explicitly out of scope forever.
-func variants(k string) []string {
+// plurals expands an avoid word to itself plus its trivial plural forms
+// (F5: `user` also matches `users` — nothing fancier, precision over recall).
+// It never singularizes: `avoid: [news]` must not start matching `new`.
+// ponytail: s/es/ies only (English); stemming is explicitly out of scope forever.
+func plurals(k string) []string {
 	set := []string{k, k + "s"}
 	if sibilant(k) {
 		set = append(set, k+"es") // box → boxes, but never tim → times
 	}
-	switch {
-	case strings.HasSuffix(k, "ies"):
-		set = append(set, k[:len(k)-3]+"y")
-	case strings.HasSuffix(k, "y"):
+	if strings.HasSuffix(k, "y") {
 		set = append(set, k[:len(k)-1]+"ies")
+	}
+	return set
+}
+
+// variants is plurals plus the singular forms. It is only for comparisons
+// where being lenient is safe — suppression names and canonical use-term
+// protection — never for building the avoid index.
+func variants(k string) []string {
+	set := plurals(k)
+	if strings.HasSuffix(k, "ies") {
+		set = append(set, k[:len(k)-3]+"y")
 	}
 	if strings.HasSuffix(k, "es") && sibilant(k[:len(k)-2]) {
 		set = append(set, k[:len(k)-2])

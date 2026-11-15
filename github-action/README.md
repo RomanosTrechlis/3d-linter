@@ -40,6 +40,16 @@ With the default shallow checkout the action still works: it falls back to a dir
 
 Findings exit the step with code 1, which fails the check — that is the gate.
 
+## Pinning
+
+`@master` moves with every push to this repository, so any workflow that uses it changes behavior the moment this repo does. Pin what you depend on: a release tag once one exists, or a full commit SHA today:
+
+```yaml
+- uses: RomanosTrechlis/3d-linter/github-action@<full-commit-sha>
+```
+
+The action builds the engine with the Go version declared in `cli/go.mod` (not whatever "stable" is that day), and `cli/go.sum` pins every dependency's content hash, so a given commit builds with the same toolchain version and the same dependencies every time.
+
 ## Publishing note
 
 Marketplace listing requires an `action.yml` at the repo root; when the name (spec open item 1) is settled, add a root-level shim that delegates here, or split this folder into its own repo. Until then, reference the action by path: `RomanosTrechlis/3d-linter/github-action@master`.

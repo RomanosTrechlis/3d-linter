@@ -1,0 +1,127 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/spf13/cobra"
+)
+
+func put(t *testing.T, dir, name, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func gitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	full := append([]string{"-C", dir, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "core.autocrlf=false"}, args...)
+	if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// runCmd executes a subcommand the way main does and returns its error, so the
+// exit-code contract (errFindings → 1, anything else → 2) is testable.
+func runCmd(c *cobra.Command, args ...string) error {
+	c.SilenceUsage, c.SilenceErrors = true, true
+	c.SetArgs(args)
+	return c.Execute()
+}
+
+const avoidUser = "terms:\n  - use: practitioner\n    avoid: [user]\n"
+
+// The whole product promise in one test: only what the change introduces is
+// gated, including a modified tracked file and an untracked file, both with
+// spaces in their names (the case that used to be silently skipped).
+func TestDiffOnlyEndToEnd(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	put(t, dir, ".glossary.yml", avoidUser)
+	put(t, dir, "old.go", "// the user (pre-existing)\n")
+	put(t, dir, "has space.go", "// ok\n")
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-qm", "base")
+
+	put(t, dir, "has space.go", "// ok\n// the user is new\n")
+	put(t, dir, "new file.go", "// user too\n")
+
+	res, err := run(dir, runOpts{base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range res.Findings {
+		got = append(got, f.File)
+	}
+	if len(got) != 2 || got[0] != "has space.go" || got[1] != "new file.go" {
+		t.Errorf("diff-only findings = %v, want [has space.go, new file.go] and NOT old.go", got)
+	}
+
+	full, err := run(dir, runOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(full.Findings) != 3 {
+		t.Errorf("a full scan should also flag the pre-existing old.go: %d findings", len(full.Findings))
+	}
+}
+
+func TestExitSemantics(t *testing.T) {
+	dirty, clean := t.TempDir(), t.TempDir()
+	for _, d := range []string{dirty, clean} {
+		put(t, d, ".glossary.yml", avoidUser)
+	}
+	put(t, dirty, "a.go", "// the user\n")
+	put(t, clean, "a.go", "// the practitioner\n")
+
+	cases := []struct {
+		name string
+		run  func() error
+		want bool // want errFindings
+	}{
+		{"check dirty", func() error { return runCmd(checkCmd(), dirty) }, true},
+		{"check clean", func() error { return runCmd(checkCmd(), clean) }, false},
+		{"audit dirty is advisory", func() error { return runCmd(auditCmd(), dirty) }, false},
+		{"audit --gate dirty", func() error { return runCmd(auditCmd(), dirty, "--gate") }, true},
+	}
+	for _, c := range cases {
+		err := c.run()
+		if got := errors.Is(err, errFindings); got != c.want || (err != nil && !got) {
+			t.Errorf("%s: err=%v, want errFindings=%v", c.name, err, c.want)
+		}
+	}
+}
+
+func TestInitScaffoldsLoadableGlossary(t *testing.T) {
+	dir := t.TempDir()
+	if err := runCmd(initCmd(), dir); err != nil {
+		t.Fatal(err)
+	}
+	gl := filepath.Join(dir, ".glossary.yml")
+	wf := filepath.Join(dir, ".github", "workflows", "3dl.yml")
+	for _, p := range []string{gl, wf} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("init did not create %s", p)
+		}
+	}
+	// the starter template must itself be valid under the strict loader
+	if _, err := run(dir, runOpts{}); err != nil {
+		t.Errorf("scaffolded glossary does not load: %v", err)
+	}
+	// re-running must never clobber the user's edits
+	put(t, dir, ".glossary.yml", "# mine\nterms: []\n")
+	if err := runCmd(initCmd(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(gl); string(b) != "# mine\nterms: []\n" {
+		t.Errorf("init overwrote an existing glossary: %q", b)
+	}
+}

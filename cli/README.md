@@ -30,8 +30,8 @@ scope:                      # optional, relative to this glossary's folder
   exclude: ["**/generated/**"]
 terms:
   - use: practitioner       # the canonical term
-    avoid: [user, customer] # forbidden synonyms — exact tokens, plus trivial
-                            # plural/case variants (user ≙ Users). Never semantic.
+    avoid: [user, customer] # forbidden synonyms, written in singular — exact tokens,
+                            # plus trivial plural/case variants (user ≙ Users). Never semantic.
     definition: A person following their daily practice.
     reason: '"user" is too generic and "customer" implies payment'
     scope:                  # optional per-term override
@@ -41,6 +41,10 @@ terms:
 Matching covers identifiers in any language (`camelCase`, `snake_case`, `kebab-case`, `PascalCase` are split into words; compound forms match too, so avoiding `blacklist` also flags `black_list`) and prose in comments and Markdown. <!-- 3dl:allow blacklist -- the docs must name the example -->
 
 Words inside one of your own canonical `use` terms are never flagged: with `use: vice mark` + `avoid: [mark]`, both `viceMark` and prose "vice mark" pass while a bare `mark` still fails.
+
+**Write avoid words in singular.** `user` also matches `users`, but an avoid word is never reduced: `avoid: [news]` matches `news` only, not the unrelated `new`. When an avoid word ends in `s`, `3dl` prints a warning on stderr (your report on stdout is unaffected). Plural expansion is English-only (`s`/`es`/`ies`); for other languages list the plural forms you want.
+
+Matching is Unicode-aware, so Greek, accented Latin and other scripts work, and case-folding handles the final sigma (`χρήστης` ≙ `ΧΡΉΣΤΗΣ`). Reported columns are byte offsets.
 
 > That HTML comment above is a live suppression — this repo gates itself with its own glossary.
 

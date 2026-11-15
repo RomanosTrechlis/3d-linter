@@ -70,6 +70,11 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	if len(gs) == 0 {
 		return engine.Result{}, fmt.Errorf("no .glossary.yml found under %s — run `3dl init`", dir)
 	}
+	for _, g := range gs {
+		for _, w := range g.Warnings {
+			fmt.Fprintln(os.Stderr, "3dl: warning:", w)
+		}
+	}
 	model, err := scan.Walk(abs, scan.Options{Strings: o.strings})
 	if err != nil {
 		return engine.Result{}, err

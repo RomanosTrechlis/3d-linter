@@ -1,16 +1,21 @@
 package vocab
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
+// variants is deliberately bidirectional: it is used where leniency is safe
+// (suppression names, canonical use-term protection), never for the avoid index.
 func TestVariants(t *testing.T) {
 	for _, c := range []struct{ key, want string }{
 		{"user", "users"},
-		{"users", "user"}, // plural avoid word still matches singular token
+		{"users", "user"},
 		{"category", "categories"},
 		{"categories", "category"},
 		{"box", "boxes"},
@@ -24,6 +29,49 @@ func TestVariants(t *testing.T) {
 	}
 	if slices.Contains(variants("tim"), "times") {
 		t.Error(`"es" plurals only after sibilants — "tim" must not expand to "times"`)
+	}
+}
+
+// The avoid index expands an avoid word to its plurals only. Singularizing it
+// as well made `avoid: [news]` flag every ordinary `new`.
+func TestAvoidListIsNotSingularized(t *testing.T) {
+	g := &Glossary{Terms: []Term{
+		{Use: "bulletin", Avoid: []string{"news"}},
+		{Use: "practitioner", Avoid: []string{"user"}},
+	}}
+	p := New([]*Glossary{g})
+	tok := func(key string, line int) scan.Token { return scan.Token{Text: key, Key: key, Line: line, Col: 1} }
+	m := &scan.Model{Files: []scan.File{{
+		Path:   "a.go",
+		Tokens: []scan.Token{tok("new", 1), tok("news", 2), tok("user", 3), tok("users", 4)},
+	}}}
+	findings, _ := p.Check(m)
+	got := map[string]bool{}
+	for _, f := range findings {
+		got[f.Match] = true
+	}
+	if got["new"] {
+		t.Error(`avoid "news" must not match the unrelated word "new"`)
+	}
+	for _, w := range []string{"news", "user", "users"} {
+		if !got[w] {
+			t.Errorf("%q should be flagged: %+v", w, findings)
+		}
+	}
+}
+
+func TestPluralAvoidWordWarns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".glossary.yml")
+	body := "terms:\n  - use: tools\n    avoid: [projects, class, user]\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g, err := Load(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Warnings) != 1 || !strings.Contains(g.Warnings[0], `"projects"`) {
+		t.Errorf("want exactly one warning naming \"projects\" (class/user are fine), got %q", g.Warnings)
 	}
 }
 

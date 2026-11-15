@@ -20,7 +20,9 @@ func TestGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for format, ext := range map[string]string{"text": "txt", "json": "json"} {
+	// github is what the Action emits by default and sarif feeds code scanning;
+	// both used to have no test at all.
+	for format, ext := range map[string]string{"text": "txt", "json": "json", "github": "github", "sarif": "sarif"} {
 		var buf bytes.Buffer
 		if err := report.Render(&buf, format, res); err != nil {
 			t.Fatal(err)

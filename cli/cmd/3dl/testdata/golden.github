@@ -1,0 +1,10 @@
+::error file=black_list.py,line=1,col=1,title=3D-Linter (vocab)::"black_list" is on the avoid list — use "avoid list"
+::error file=black_list.py,line=1,col=33,title=3D-Linter (vocab)::"blacklist" is on the avoid list — use "avoid list"
+::error file=main.go,line=3,col=7,title=3D-Linter (vocab)::"User" is on the avoid list — use "practitioner": too narrow for our domain
+::error file=main.go,line=3,col=28,title=3D-Linter (vocab)::"customer" is on the avoid list — use "practitioner": too narrow for our domain
+::error file=main.go,line=4,col=9,title=3D-Linter (vocab)::"User" is on the avoid list — use "practitioner": too narrow for our domain
+::error file=main.go,line=6,col=9,title=3D-Linter (vocab)::"customer" is on the avoid list — use "practitioner": too narrow for our domain [suppression ignored — a reason is required: 3dl:allow customer -- why]
+::error file=notes.md,line=3,col=1,title=3D-Linter (vocab)::"Users" is on the avoid list — use "practitioner": too narrow for our domain
+::error file=notes.md,line=3,col=22,title=3D-Linter (vocab)::"diary" is on the avoid list — use "journal"
+::error file=sub/svc.go,line=3,col=8,title=3D-Linter (vocab)::"client" is on the avoid list — use "practitioner"
+9 finding(s), 1 suppressed

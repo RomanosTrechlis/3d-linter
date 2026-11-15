@@ -22,7 +22,11 @@ runs:
   steps:
     - uses: actions/setup-go@v5
       with:
-        go-version: "stable"
+        # The toolchain this module declares, not whatever "stable" is today:
+        # the gate's behavior must not change because Go shipped a release.
+        go-version-file: ${{ github.action_path }}/../cli/go.mod
+        # Off on purpose: the action checkout lives outside the job workspace, so
+        # there is no go.sum inside it for setup-go to key a module cache on.
         cache: false
 
     - name: Build 3dl

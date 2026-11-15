@@ -42,7 +42,7 @@ Priorities: **M** (v0 — implemented) / **S** (v1) / **A** (Advisor, paid) / **
 
 ### 4.2 The scanner (deterministic core)
 - **F4 (M)** Token extraction: identifiers split on `camelCase` / `snake_case` / `kebab-case` / `PascalCase`; prose words in comments, strings (opt-in), and Markdown. Language-agnostic regex extraction in v0 — no per-language AST yet.
-- **F5 (M)** Matching: exact token vs. Avoid list, case-insensitive, plus trivial plurals (`user`/`users`). **No stemming beyond that, no fuzzy, no embeddings** — precision over recall is the v0 religion.
+- **F5 (M)** Matching: exact token vs. Avoid list, case-insensitive, Unicode-aware, plus trivial English plurals of the avoid word as written (`user` also matches `users`; avoid words are written in singular and never reduced). **No stemming beyond that, no fuzzy, no embeddings** — precision over recall is the v0 religion.
 - **F6 (M)** Diff-only mode: given a base ref, gate only added/modified lines. `3dl audit` runs full-repo (advisory exit code by default).
 - **F7 (M)** Suppressions with mandatory reason; findings report suppression counts so they stay visible.
 - **F8 (S)** Declaration-aware scanning via tree-sitter for the top languages (Go, TS/JS, Python, Java, C#): flag only where a name is *declared/introduced*, not where an external API is referenced. The big precision upgrade of v1.

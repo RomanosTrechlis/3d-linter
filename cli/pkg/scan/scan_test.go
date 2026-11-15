@@ -27,6 +27,23 @@ func TestTokenize(t *testing.T) {
 	}
 }
 
+func TestTokenizeUnicode(t *testing.T) {
+	// Lower, UPPER and camel-joined spellings must all agree. Go lowercases a
+	// capital sigma to σ even word-finally, so Key folds ς→σ.
+	want := Key("χρήστης")
+	for _, line := range []string{"ο χρήστης", "Ο ΧΡΉΣΤΗΣ", "getΧρήστης"} {
+		if !keysOf(tokenize(line, 1))[want] {
+			t.Errorf("tokenize(%q) has no key %q: %v", line, want, keysOf(tokenize(line, 1)))
+		}
+	}
+	keys := keysOf(tokenize("café_naïve", 1))
+	for _, w := range []string{"café", "naïve", "cafénaïve"} {
+		if !keys[w] {
+			t.Errorf("accented identifier lost token %q: %v", w, keys)
+		}
+	}
+}
+
 func TestTokenColumns(t *testing.T) {
 	toks := tokenize("a sessionUser", 7)
 	for _, tok := range toks {
@@ -50,6 +67,7 @@ func TestMaskStrings(t *testing.T) {
 		{"tmpl := `user template`", false},
 		{`esc := "a \" user"`, false},
 		{`// don't flag the user's contraction handling`, true}, // apostrophes are not openers
+		{`// café's user`, true},                                // …also after a non-ASCII letter
 	} {
 		masked := maskStrings(c.in)
 		if got := strings.Contains(masked, "user"); got != c.keepUser {

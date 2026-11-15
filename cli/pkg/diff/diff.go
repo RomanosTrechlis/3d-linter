@@ -42,9 +42,13 @@ func Changed(root, base string) (LineSet, error) {
 			if err != nil {
 				continue
 			}
+			n := bytes.Count(data, []byte("\n"))
+			if len(data) > 0 && data[len(data)-1] != '\n' {
+				n++ // last line has no trailing newline
+			}
 			lines := map[int]bool{}
-			for i := 0; i <= bytes.Count(data, []byte("\n")); i++ {
-				lines[i+1] = true
+			for i := 1; i <= n; i++ {
+				lines[i] = true
 			}
 			set[f] = lines
 		}
@@ -103,6 +107,7 @@ func parseUnified(r io.Reader) LineSet {
 }
 
 func newFilePath(p string) string {
+	p = strings.TrimRight(p, "\t") // git tab-terminates (not quotes) paths containing spaces
 	if strings.HasPrefix(p, `"`) {
 		if uq, err := strconv.Unquote(p); err == nil {
 			p = uq

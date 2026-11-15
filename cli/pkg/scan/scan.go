@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Model is the parsed source tree every Rule Pack consumes (spec §6).
@@ -134,8 +136,10 @@ func Walk(root string, opt Options) (*Model, error) {
 }
 
 var (
-	rawTokenRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*`)
-	allowRe    = regexp.MustCompile(`(?i)3dl:allow\s+([A-Za-z0-9_-]+)(?:\s+--\s*(.+))?`)
+	// Letters/marks/digits in any script: a Greek or accented glossary term must
+	// be matchable, and a missed term is a silent false negative.
+	rawTokenRe = regexp.MustCompile(`\p{L}[\p{L}\p{M}\p{N}]*(?:[-_][\p{L}\p{M}\p{N}]+)*`)
+	allowRe    = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--\s*(.+))?`)
 )
 
 func scanFile(rel string, data []byte, opt Options) File {
@@ -203,8 +207,10 @@ func maskStrings(line string) string {
 	return string(b)
 }
 
+// isWordByte: any non-ASCII byte is part of a multi-byte rune, which in prose is
+// far more often a letter (café's) than punctuation.
 func isWordByte(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
 }
 
 func tokenize(line string, ln int) []Token {
@@ -213,13 +219,13 @@ func tokenize(line string, ln int) []Token {
 		raw := line[loc[0]:loc[1]]
 		words := splitWords(raw)
 		if len(words) == 1 {
-			out = append(out, Token{Text: raw, Key: strings.ToLower(raw), Line: ln, Col: loc[0] + 1})
+			out = append(out, Token{Text: raw, Key: Key(raw), Line: ln, Col: loc[0] + 1})
 			continue
 		}
 		compound := Key(raw)
 		for _, w := range words {
 			out = append(out, Token{
-				Text: raw[w.start:w.end], Key: strings.ToLower(raw[w.start:w.end]),
+				Text: raw[w.start:w.end], Key: Key(raw[w.start:w.end]),
 				Line: ln, Col: loc[0] + w.start + 1, Parent: compound,
 			})
 		}
@@ -231,9 +237,11 @@ func tokenize(line string, ln int) []Token {
 }
 
 // Key normalizes a term or token for matching: lowercase, separators removed.
+// Go lowercases Σ to σ even at a word end, so ς is folded to σ too — otherwise
+// "ΧΡΉΣΤΗΣ" and "χρήστης" would never meet.
 func Key(s string) string {
 	s = strings.ToLower(s)
-	return strings.NewReplacer("-", "", "_", "", " ", "").Replace(s)
+	return strings.NewReplacer("-", "", "_", "", " ", "", "ς", "σ").Replace(s)
 }
 
 type span struct{ start, end int }
@@ -248,26 +256,22 @@ func splitWords(s string) []span {
 			out = append(out, span{start, end})
 		}
 	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c == '-' || c == '_' {
+	var prev rune
+	for i, r := range s { // i is a byte offset, so spans stay byte-based
+		if r == '-' || r == '_' {
 			flush(i)
 			start = i + 1
 			continue
 		}
-		if i > start && isUpper(c) {
-			prev := s[i-1]
-			nextLower := i+1 < len(s) && isLower(s[i+1])
-			if isLower(prev) || isDigit(prev) || (isUpper(prev) && nextLower) {
+		if i > start && unicode.IsUpper(r) {
+			next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(r):])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && unicode.IsLower(next)) {
 				flush(i)
 				start = i
 			}
 		}
+		prev = r
 	}
 	flush(len(s))
 	return out
 }
-
-func isUpper(c byte) bool { return c >= 'A' && c <= 'Z' }
-func isLower(c byte) bool { return c >= 'a' && c <= 'z' }
-func isDigit(c byte) bool { return c >= '0' && c <= '9' }
