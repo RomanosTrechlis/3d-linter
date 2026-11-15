@@ -2,27 +2,47 @@ name: ci
 on:
   push:
     branches: [master, main]
+    paths-ignore: ['docs/**', 'website/**', '*.md']
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same ref cancels the stale run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # N1 promises byte-identical output on any OS, so the golden lock runs on all
+        # three, but Windows/macOS minutes cost 2x/10x: only on manual runs and release tags.
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: cli
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "stable"
+          go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
-      - run: test -z "$(gofmt -s -l .)"
-      - run: go vet ./...
+      - if: runner.os == 'Linux'
+        run: test -z "$(gofmt -s -l .)"
+      - if: runner.os == 'Linux'
+        run: go vet ./...
       - run: go test ./...
 
   # The repo gates itself with its own action (spec §3: dogfood from day one).
   dogfood:
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

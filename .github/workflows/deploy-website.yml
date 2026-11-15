@@ -8,9 +8,15 @@ on:
       - ".github/workflows/deploy-website.yml"
   workflow_dispatch: # manual first deploy / redeploy
 
+# Queue deploys instead of cancelling one mid-upload.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
