@@ -170,24 +170,30 @@ func scanFile(rel string, data []byte, opt Options) File {
 		// Suppression directives are recorded, then masked so their own text
 		// (the allowed word, the reason) is not tokenized.
 		// Each directive is matched only up to the next one, so a greedy reason
-		// cannot swallow a second directive on the same line.
-		starts := allowAtRe.FindAllStringIndex(line, -1)
-		for j, s := range starts {
-			end := len(line)
-			if j+1 < len(starts) {
-				end = starts[j+1][0]
+		// cannot swallow a second directive on the same line. Masking goes
+		// through one byte copy: rebuilding the line per directive was quadratic.
+		if starts := allowAtRe.FindAllStringIndex(line, -1); starts != nil {
+			b := []byte(line)
+			for j, s := range starts {
+				end := len(line)
+				if j+1 < len(starts) {
+					end = starts[j+1][0]
+				}
+				seg := line[s[0]:end]
+				m := allowRe.FindStringSubmatchIndex(seg)
+				if m == nil {
+					continue
+				}
+				a := Allow{Word: seg[m[2]:m[3]], Line: ln}
+				if m[4] >= 0 {
+					a.Reason = cleanReason(seg[m[4]:m[5]], j+1 < len(starts))
+				}
+				f.Allows = append(f.Allows, a)
+				for k := s[0]; k < s[0]+m[1]; k++ {
+					b[k] = ' '
+				}
 			}
-			seg := line[s[0]:end]
-			m := allowRe.FindStringSubmatchIndex(seg)
-			if m == nil {
-				continue
-			}
-			a := Allow{Word: seg[m[2]:m[3]], Line: ln}
-			if m[4] >= 0 {
-				a.Reason = cleanReason(seg[m[4]:m[5]], j+1 < len(starts))
-			}
-			f.Allows = append(f.Allows, a)
-			line = line[:s[0]] + strings.Repeat(" ", m[1]) + line[s[0]+m[1]:]
+			line = string(b)
 		}
 
 		if !prose && !opt.Strings {
