@@ -109,6 +109,12 @@ func Walk(root string, opt Options) (*Model, error) {
 			}
 			return nil
 		}
+		if !d.Type().IsRegular() {
+			// Symlinks are not followed (like symlinked directories): a link can
+			// escape the root, scan a file twice, or point at a device or FIFO
+			// that never stops reading.
+			return nil
+		}
 		if skipNames[name] || skipExts[strings.ToLower(filepath.Ext(name))] ||
 			IsGlossary(name) || strings.Contains(name, ".min.") {
 			return nil
@@ -146,6 +152,7 @@ var (
 	// be matchable, and a missed term is a silent false negative.
 	rawTokenRe = regexp.MustCompile(`\p{L}[\p{L}\p{M}\p{N}]*(?:[-_][\p{L}\p{M}\p{N}]+)*`)
 	allowRe    = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--\s*(.+))?`)
+	allowAtRe  = regexp.MustCompile(`(?i)3dl:allow`)
 )
 
 func scanFile(rel string, data []byte, opt Options) File {
@@ -157,13 +164,25 @@ func scanFile(rel string, data []byte, opt Options) File {
 
 		// Suppression directives are recorded, then masked so their own text
 		// (the allowed word, the reason) is not tokenized.
-		for _, m := range allowRe.FindAllStringSubmatchIndex(line, -1) {
-			a := Allow{Word: line[m[2]:m[3]], Line: ln}
+		// Each directive is matched only up to the next one, so a greedy reason
+		// cannot swallow a second directive on the same line.
+		starts := allowAtRe.FindAllStringIndex(line, -1)
+		for j, s := range starts {
+			end := len(line)
+			if j+1 < len(starts) {
+				end = starts[j+1][0]
+			}
+			seg := line[s[0]:end]
+			m := allowRe.FindStringSubmatchIndex(seg)
+			if m == nil {
+				continue
+			}
+			a := Allow{Word: seg[m[2]:m[3]], Line: ln}
 			if m[4] >= 0 {
-				a.Reason = cleanReason(line[m[4]:m[5]])
+				a.Reason = cleanReason(seg[m[4]:m[5]])
 			}
 			f.Allows = append(f.Allows, a)
-			line = line[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + line[m[1]:]
+			line = line[:s[0]] + strings.Repeat(" ", m[1]) + line[s[0]+m[1]:]
 		}
 
 		if !prose && !opt.Strings {
@@ -174,10 +193,11 @@ func scanFile(rel string, data []byte, opt Options) File {
 	return f
 }
 
-// cleanReason trims comment closers so `/* 3dl:allow x -- why */` keeps "why".
+// cleanReason trims comment closers so `/* 3dl:allow x -- why */` keeps "why",
+// and a following comment's opener (`-- why */ /* 3dl:allow y ...`).
 func cleanReason(s string) string {
 	s = strings.TrimSpace(s)
-	for _, suf := range []string{"*/", "-->", "#}"} {
+	for _, suf := range []string{"/*", "<!--", "//", "*/", "-->", "#}"} {
 		s = strings.TrimSpace(strings.TrimSuffix(s, suf))
 	}
 	return s
