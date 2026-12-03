@@ -14,7 +14,10 @@ import (
 	"testing"
 )
 
-var bin string // the binary under test, built once in TestMain
+var (
+	bin      string // the binary under test, built once in TestMain
+	coverDir string // GOCOVERDIR for every run; kept when E2E_COVER_DIR is set
+)
 
 func TestMain(m *testing.M) {
 	// shortcut: kept out of GitHub Actions for now (as requested); delete this check to run it in CI.
@@ -31,7 +34,19 @@ func TestMain(m *testing.M) {
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-o", bin, "../cmd/3dl").CombinedOutput(); err != nil {
+	// A -cover binary run without GOCOVERDIR warns on stderr, so run always sets one.
+	coverDir = filepath.Join(dir, "cover")
+	if d := os.Getenv("E2E_COVER_DIR"); d != "" {
+		if coverDir, err = filepath.Abs(d); err != nil { // abs: run changes the working directory
+			fmt.Println(err)
+			os.Exit(1)
+		}
+	}
+	if err := os.MkdirAll(coverDir, 0o755); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	if out, err := exec.Command("go", "build", "-cover", "-o", bin, "../cmd/3dl").CombinedOutput(); err != nil {
 		fmt.Printf("building 3dl: %v\n%s", err, out)
 		os.Exit(1)
 	}
@@ -68,7 +83,7 @@ func run(t *testing.T, dir string, env []string, args ...string) (string, string
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(append(os.Environ(), "GOCOVERDIR="+coverDir), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
@@ -92,22 +107,73 @@ var hostileGitConfig = []string{
 	"GIT_CONFIG_KEY_2=diff.noprefix", "GIT_CONFIG_VALUE_2=true",
 }
 
+// cliCase is one run of the binary against a fresh tree.
+type cliCase struct {
+	name   string
+	files  map[string]string // the tree; with change or remove set, the committed git base
+	change map[string]string // written after the base commit (needs git)
+	remove []string          // deleted after the base commit (needs git)
+	posix  bool              // file names Windows rejects
+	dir    string            // working directory inside the tree
+	env    []string
+	args   []string
+	code   int
+	out    []string // stdout must contain each
+	notOut []string // stdout must not contain any
+	errOut []string // stderr must contain each
+}
+
+var hasGit = exec.Command("git", "--version").Run() == nil
+
+func runCase(t *testing.T, c cliCase) {
+	t.Helper()
+	if c.posix && runtime.GOOS == "windows" {
+		t.Skip("file name not allowed on Windows")
+	}
+	root := t.TempDir()
+	writeTree(t, root, c.files)
+	if c.change != nil || c.remove != nil {
+		if !hasGit {
+			t.Skip("git not installed")
+		}
+		git(t, root, "init", "-q")
+		git(t, root, "add", "-A")
+		git(t, root, "commit", "-qm", "base")
+		writeTree(t, root, c.change)
+		for _, p := range c.remove {
+			if err := os.Remove(filepath.Join(root, p)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	out, errOut, code := run(t, filepath.Join(root, c.dir), c.env, c.args...)
+	if code != c.code {
+		t.Errorf("exit code %d, want %d", code, c.code)
+	}
+	for _, s := range c.out {
+		if !strings.Contains(out, s) {
+			t.Errorf("stdout lacks %q", s)
+		}
+	}
+	for _, s := range c.notOut {
+		if strings.Contains(out, s) {
+			t.Errorf("stdout must not contain %q", s)
+		}
+	}
+	for _, s := range c.errOut {
+		if !strings.Contains(errOut, s) {
+			t.Errorf("stderr lacks %q", s)
+		}
+	}
+	if t.Failed() {
+		t.Logf("3dl %s\n--- stdout ---\n%s--- stderr ---\n%s", strings.Join(c.args, " "), out, errOut)
+	}
+}
+
 func TestCLI(t *testing.T) {
-	hasGit := exec.Command("git", "--version").Run() == nil
 	dirty := map[string]string{".glossary.yml": glossary, "a.go": "// the user\n"}
 	sub := map[string]string{"svc/.glossary.yml": glossary, "svc/a.go": "// ok\n"}
-	cases := []struct {
-		name   string
-		files  map[string]string // the tree; with change set, the committed git base
-		change map[string]string // written after the base commit (needs git)
-		dir    string            // working directory inside the tree
-		env    []string
-		args   []string
-		code   int
-		out    []string // stdout must contain each
-		notOut []string // stdout must not contain any
-		errOut []string // stderr must contain each
-	}{
+	cases := []cliCase{
 		{name: "version", args: []string{"--version"}, out: []string{"3dl version"}},
 		{name: "clean tree passes", files: map[string]string{".glossary.yml": glossary, "a.go": "// the practitioner\n"},
 			args: []string{"check"}, out: []string{"No findings."}},
@@ -181,41 +247,7 @@ func TestCLI(t *testing.T) {
 			args: []string{"check", "--diff", "nope"}, code: 2, errOut: []string{`git diff against "nope" failed`}},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			root := t.TempDir()
-			writeTree(t, root, c.files)
-			if c.change != nil {
-				if !hasGit {
-					t.Skip("git not installed")
-				}
-				git(t, root, "init", "-q")
-				git(t, root, "add", "-A")
-				git(t, root, "commit", "-qm", "base")
-				writeTree(t, root, c.change)
-			}
-			out, errOut, code := run(t, filepath.Join(root, c.dir), c.env, c.args...)
-			if code != c.code {
-				t.Errorf("exit code %d, want %d", code, c.code)
-			}
-			for _, s := range c.out {
-				if !strings.Contains(out, s) {
-					t.Errorf("stdout lacks %q", s)
-				}
-			}
-			for _, s := range c.notOut {
-				if strings.Contains(out, s) {
-					t.Errorf("stdout must not contain %q", s)
-				}
-			}
-			for _, s := range c.errOut {
-				if !strings.Contains(errOut, s) {
-					t.Errorf("stderr lacks %q", s)
-				}
-			}
-			if t.Failed() {
-				t.Logf("3dl %s\n--- stdout ---\n%s--- stderr ---\n%s", strings.Join(c.args, " "), out, errOut)
-			}
-		})
+		t.Run(c.name, func(t *testing.T) { runCase(t, c) })
 	}
 }
 

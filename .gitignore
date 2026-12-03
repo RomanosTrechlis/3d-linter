@@ -7,3 +7,7 @@ dist/
 # graphify: machine-local state and the extraction cache (holds absolute local paths)
 graphify-out/cache/
 graphify-out/.graphify_*
+
+# e2e coverage data (README, Development)
+cli/cover/
+cli/cover.txt
