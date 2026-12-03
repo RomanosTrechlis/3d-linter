@@ -39,8 +39,9 @@ func Changed(root, base string) (LineSet, error) {
 	set := parseUnified(strings.NewReader(out))
 	// Untracked files never show up in `git diff`, but locally they are the
 	// most "introduced by this change" a line can get — count every line.
-	if out, err := git(root, "ls-files", "--others", "--exclude-standard"); err == nil {
-		for f := range strings.SplitSeq(strings.TrimSpace(out), "\n") {
+	// -z: unquoted paths, else a non-ASCII name arrives quoted and is skipped.
+	if out, err := git(root, "ls-files", "-z", "--others", "--exclude-standard"); err == nil {
+		for f := range strings.SplitSeq(out, "\x00") {
 			if f == "" {
 				continue
 			}
