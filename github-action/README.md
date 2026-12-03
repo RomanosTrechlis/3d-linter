@@ -28,7 +28,7 @@ terms:
 
 `3dl init` writes both files for you. The action builds the CLI inside the runner, so there is no separate binary to fetch or trust.
 
-With the default shallow checkout the action still works: it falls back to a direct diff against the fetched base branch, which on GitHub's premerged PR checkout yields the same added lines. `fetch-depth: 0` is simply the most precise setup.
+Use `fetch-depth: 0`. With the default shallow checkout the action falls back to a direct diff against the fetched base branch. That matches the PR's added lines only while the base tip is still the premerged commit's parent: if the base moved on since (a re-run job, or a push racing the checkout), lines the base changed since then are gated as if the PR added them.
 
 ## Inputs
 
