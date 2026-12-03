@@ -145,7 +145,9 @@ var (
 	// Letters/marks/digits in any script: a Greek or accented glossary term must
 	// be matchable, and a missed term is a silent false negative.
 	rawTokenRe = regexp.MustCompile(`\p{L}[\p{L}\p{M}\p{N}]*(?:[-_][\p{L}\p{M}\p{N}]+)*`)
-	allowRe    = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--\s*(.+))?`)
+	// The reason may not start with ">": in `<!-- 3dl:allow x -->` the "--"
+	// belongs to the comment closer, and ">" is not a reason.
+	allowRe = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--([^>].*))?`)
 )
 
 func scanFile(rel string, data []byte, opt Options) File {
