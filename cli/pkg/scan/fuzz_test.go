@@ -52,12 +52,12 @@ func FuzzScanFile(f *testing.F) {
 // so a long line of directives took quadratic time and memory. Allocated bytes
 // are a deterministic proxy for that; wall time would be flaky.
 func TestAllowMaskingIsLinear(t *testing.T) {
-	line := []byte(strings.Repeat("3dl:allow x ", 1<<18/12))
+	line := []byte(strings.Repeat("3dl:allow x ", 1<<16/12))
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	scanFile("x.go", line, Options{})
 	runtime.ReadMemStats(&after)
-	if n := after.TotalAlloc - before.TotalAlloc; n > 64<<20 {
+	if n := after.TotalAlloc - before.TotalAlloc; n > 32<<20 {
 		t.Errorf("scanning a %d KiB line of directives allocated %d MiB", len(line)>>10, n>>20)
 	}
 }

@@ -96,7 +96,7 @@ $ go test ./pkg/scan -run '^$' -fuzz FuzzScanFile -fuzztime 60s
 $ go test ./pkg/rules/vocab -run '^$' -fuzz FuzzLoad -fuzztime 60s
 ```
 
-A failure is saved under that package's `testdata/fuzz/` and then replays as a regular test: fix it and commit the file. Brief `0 execs/sec` lines are normal while the fuzzer minimizes a new input.
+A failure is saved under that package's `testdata/fuzz/` and then replays as a regular test: fix it and commit the file. Brief `0 execs/sec` lines are normal while the fuzzer minimizes a new input; `-fuzzminimizetime 1x` turns that off, to rule out a slow input.
 
 ## Architecture
 
