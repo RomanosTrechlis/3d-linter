@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -59,6 +61,10 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 		"-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"}, args...)
 	out, err := exec.Command("git", full...).Output()
 	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			t.Fatalf("git %v: %v\n%s", args, err, exit.Stderr)
+		}
 		t.Fatalf("git %v: %v", args, err)
 	}
 	return strings.TrimSpace(string(out))
@@ -68,7 +74,11 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // base branch release/1.x (a slash on purpose: it is part of a refspec), a PR
 // branch, base commits made after the PR branched, and refs/pull/1/merge —
 // the premerged commit actions/checkout checks out, base tip as first parent.
-func prOrigin(t *testing.T) string {
+// With baseMovesOn, the base gets another commit after the merge ref was made
+// (a re-run job, or a push racing the checkout): old.go's avoided term is
+// fixed on the base, so a diff straight against the base tip would wrongly
+// count old.go as added by the PR.
+func prOrigin(t *testing.T, baseMovesOn bool) string {
 	work, origin := t.TempDir(), t.TempDir()
 	writeTree(t, work, map[string]string{
 		".glossary.yml": glossary,
@@ -95,6 +105,13 @@ func prOrigin(t *testing.T) string {
 
 	git(t, origin, "init", "-q", "--bare")
 	git(t, work, "push", "-q", origin, "release/1.x", "feature/greet", merge+":refs/pull/1/merge")
+
+	if baseMovesOn {
+		git(t, work, "checkout", "-q", "release/1.x")
+		writeTree(t, work, map[string]string{"old.go": "// practitioner, already on the base\n"})
+		git(t, work, "commit", "-qam", "base moves on after the merge ref")
+		git(t, work, "push", "-q", origin, "release/1.x")
+	}
 	return origin
 }
 
@@ -112,7 +129,7 @@ func checkoutPR(t *testing.T, origin string, shallow bool) string {
 	}
 	git(t, dir, fetch...)
 	git(t, dir, "checkout", "-q", "--detach", "refs/remotes/pull/1/merge")
-	if got := gitOut(t, dir, "rev-parse", "--is-shallow-repository"); got != map[bool]string{true: "true", false: "false"}[shallow] {
+	if got := gitOut(t, dir, "rev-parse", "--is-shallow-repository"); got != strconv.FormatBool(shallow) {
 		t.Fatalf("is-shallow-repository = %s, want shallow=%v", got, shallow)
 	}
 	return dir
@@ -123,11 +140,15 @@ func TestActionGate(t *testing.T) {
 	if err != nil {
 		t.Skip("bash not installed")
 	}
+	// System32\bash.exe is the WSL launcher: it can't see the Windows paths below.
+	if runtime.GOOS == "windows" && strings.HasPrefix(strings.ToLower(bash), strings.ToLower(os.Getenv("SystemRoot"))) {
+		t.Skip("bash is the WSL launcher, not Git Bash")
+	}
 	if exec.Command("git", "--version").Run() != nil {
 		t.Skip("git not installed")
 	}
 	script := gateScript(t)
-	origin := prOrigin(t)
+	origins := map[bool]string{false: prOrigin(t, false), true: prOrigin(t, true)}
 
 	const (
 		prLine     = "::error file=pr.go,line=1,"
@@ -139,6 +160,7 @@ func TestActionGate(t *testing.T) {
 	cases := []struct {
 		name                string
 		shallow             bool
+		baseMovesOn         bool // see prOrigin
 		base, format, extra string
 		code                int
 		out, notOut         []string
@@ -146,6 +168,10 @@ func TestActionGate(t *testing.T) {
 		{name: "shallow clone gates only PR lines", shallow: true, base: baseBranch, format: "github", code: 1,
 			out: []string{prLine}, notOut: []string{prString, oldLine, laterLine}},
 		{name: "full clone gates only PR lines", base: baseBranch, format: "github", code: 1,
+			out: []string{prLine}, notOut: []string{prString, oldLine, laterLine}},
+		// Full clone only: a shallow clone has no merge base, and its direct
+		// diff against the moved base tip flags old.go (issue #20).
+		{name: "full clone with base moved after the merge ref", baseMovesOn: true, base: baseBranch, format: "github", code: 1,
 			out: []string{prLine}, notOut: []string{prString, oldLine, laterLine}},
 		{name: "empty base gates the whole tree", shallow: true, format: "github", code: 1,
 			out: []string{prLine, oldLine, laterLine}},
@@ -157,7 +183,7 @@ func TestActionGate(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := checkoutPR(t, origin, c.shallow)
+			dir := checkoutPR(t, origins[c.baseMovesOn], c.shallow)
 			cmd := exec.Command(bash, "-c", script)
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(), "RUNNER_TEMP="+filepath.Dir(bin),
