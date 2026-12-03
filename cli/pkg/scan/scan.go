@@ -156,14 +156,21 @@ func scanFile(rel string, data []byte, opt Options) File {
 		ln := i + 1
 
 		// Suppression directives are recorded, then masked so their own text
-		// (the allowed word, the reason) is not tokenized.
-		for _, m := range allowRe.FindAllStringSubmatchIndex(line, -1) {
-			a := Allow{Word: line[m[2]:m[3]], Line: ln}
-			if m[4] >= 0 {
-				a.Reason = cleanReason(line[m[4]:m[5]])
+		// (the allowed word, the reason) is not tokenized. Masking goes through
+		// one byte copy: rebuilding the line per directive was quadratic.
+		if ms := allowRe.FindAllStringSubmatchIndex(line, -1); ms != nil {
+			b := []byte(line)
+			for _, m := range ms {
+				a := Allow{Word: line[m[2]:m[3]], Line: ln}
+				if m[4] >= 0 {
+					a.Reason = cleanReason(line[m[4]:m[5]])
+				}
+				f.Allows = append(f.Allows, a)
+				for k := m[0]; k < m[1]; k++ {
+					b[k] = ' '
+				}
 			}
-			f.Allows = append(f.Allows, a)
-			line = line[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + line[m[1]:]
+			line = string(b)
 		}
 
 		if !prose && !opt.Strings {

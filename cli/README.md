@@ -71,6 +71,18 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 
 Same repo state + same glossary + same base ref → byte-identical output, on any OS, offline. Locked by the golden test in `cmd/3dl/golden_test.go`; regenerate with `go test ./cmd/... -run TestGolden -update` after intended changes.
 
+## Fuzzing
+
+The diff parser, scanner and glossary loader have Go fuzz targets. Their seeds run in every `go test`; a long session stays local, one target at a time:
+
+```console
+$ go test ./pkg/diff -run '^$' -fuzz FuzzParseUnified -fuzztime 60s
+$ go test ./pkg/scan -run '^$' -fuzz FuzzScanFile -fuzztime 60s
+$ go test ./pkg/rules/vocab -run '^$' -fuzz FuzzLoad -fuzztime 60s
+```
+
+A failure is saved under that package's `testdata/fuzz/` and then replays as a regular test: fix it and commit the file. Brief `0 execs/sec` lines are normal while the fuzzer minimizes a new input.
+
 ## Architecture
 
 ```

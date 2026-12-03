@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -80,13 +81,22 @@ var hunkRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
 func parseUnified(r io.Reader) LineSet {
 	set := LineSet{}
 	cur := ""
-	header := false // inside a file header: an added line "++ x" also starts with "+++ "
+	header := false    // inside a file header: an added line "++ x" also starts with "+++ "
+	next, left := 0, 0 // the current hunk's next added line, and how many remain
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for sc.Scan() {
 		line := sc.Text()
 		if strings.HasPrefix(line, "diff --git ") {
-			header = true
+			header, left = true, 0
+			continue
+		}
+		// Lines are marked from the "+" body lines actually present, not the
+		// header's count alone, so a bogus "+1,2000000000" costs nothing.
+		if left > 0 && strings.HasPrefix(line, "+") {
+			set[cur][next] = true
+			next++
+			left--
 			continue
 		}
 		if header && strings.HasPrefix(line, "+++ ") {
@@ -97,24 +107,24 @@ func parseUnified(r io.Reader) LineSet {
 		if m == nil {
 			continue
 		}
-		header = false
+		header, left = false, 0
 		if cur == "" {
 			continue
 		}
-		start, _ := strconv.Atoi(m[1])
+		start, err := strconv.Atoi(m[1])
 		count := 1
-		if m[2] != "" {
-			count, _ = strconv.Atoi(m[2])
+		if m[2] != "" && err == nil {
+			count, err = strconv.Atoi(m[2])
 		}
-		if count == 0 {
-			continue // pure deletion
+		// count 0 is a pure deletion; start 0 with lines, or an overflowing
+		// number, is not something git prints.
+		if err != nil || count == 0 || start < 1 || count > math.MaxInt-start {
+			continue
 		}
 		if set[cur] == nil {
 			set[cur] = map[int]bool{}
 		}
-		for i := 0; i < count; i++ {
-			set[cur][start+i] = true
-		}
+		next, left = start, count
 	}
 	return set
 }
