@@ -94,6 +94,17 @@ func TestSuppressions(t *testing.T) {
 	if keysOf(f.Tokens)["user"] {
 		t.Error("directive word leaked into tokens")
 	}
+	// The dashes of an HTML comment closer are not a reason separator.
+	for _, c := range []struct{ line, word, reason string }{
+		{"<!-- 3dl:allow customer -->", "customer", ""},
+		{"<!-- 3dl:allow customer --->", "customer", ""},
+		{"<!-- 3dl:allow user -- why -->", "user", "why"},
+	} {
+		f := scanFile("x.md", []byte(c.line), Options{})
+		if len(f.Allows) != 1 || f.Allows[0].Word != c.word || f.Allows[0].Reason != c.reason {
+			t.Errorf("%s: allows = %+v, want word %q reason %q", c.line, f.Allows, c.word, c.reason)
+		}
+	}
 }
 
 // Diff-only mode passes Only so unchanged files are never read (N3).

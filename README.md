@@ -46,7 +46,10 @@ $ cd cli
 $ go test ./...       # includes the golden-output lock (N1) and the e2e suite
 $ go test ./e2e/ -v   # e2e only: builds the real 3dl binary and runs it like a user
 $ go test ./cmd/... -run TestGolden -update   # regenerate goldens after intended changes
+$ PRECISION=1 go test ./e2e/ -run TestPrecision -v   # local-only: false-positive baseline on real repos
 ```
+
+See [cli/e2e/testdata/precision/README.md](cli/e2e/testdata/precision/README.md) for reviewing those Findings and updating the baseline.
 
 Mutation testing (local only, not run in CI) uses [gremlins](https://github.com/go-gremlins/gremlins):
 

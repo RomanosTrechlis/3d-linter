@@ -1,0 +1,12 @@
+# Docs-heavy: the Rust book's teaching vocabulary.
+terms:
+  # Probe, not a Term a team would ship: "interface" is ordinary English (API,
+  # FFI, user interface), so this measures generic-prose false positives.
+  - use: trait
+    avoid: [interface]
+    reason: Rust has traits; "interface" imports another language's model
+  - use: closure
+    avoid: [lambda]
+  - use: panic
+    avoid: [crash]
+    reason: a panic unwinds or aborts by design; "crash" implies a bug
