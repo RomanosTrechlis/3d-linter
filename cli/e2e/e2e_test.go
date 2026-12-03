@@ -14,7 +14,10 @@ import (
 	"testing"
 )
 
-var bin string // the binary under test, built once in TestMain
+var (
+	bin      string // the binary under test, built once in TestMain
+	coverDir string // GOCOVERDIR for every run; kept when E2E_COVER_DIR is set
+)
 
 func TestMain(m *testing.M) {
 	// shortcut: kept out of GitHub Actions for now (as requested); delete this check to run it in CI.
@@ -31,7 +34,16 @@ func TestMain(m *testing.M) {
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-o", bin, "../cmd/3dl").CombinedOutput(); err != nil {
+	// A -cover binary run without GOCOVERDIR warns on stderr, so run always sets one.
+	coverDir = filepath.Join(dir, "cover")
+	if d := os.Getenv("E2E_COVER_DIR"); d != "" {
+		coverDir, _ = filepath.Abs(d) // abs: run changes the working directory
+	}
+	if err := os.MkdirAll(coverDir, 0o755); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	if out, err := exec.Command("go", "build", "-cover", "-o", bin, "../cmd/3dl").CombinedOutput(); err != nil {
 		fmt.Printf("building 3dl: %v\n%s", err, out)
 		os.Exit(1)
 	}
@@ -68,7 +80,7 @@ func run(t *testing.T, dir string, env []string, args ...string) (string, string
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(append(os.Environ(), "GOCOVERDIR="+coverDir), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
