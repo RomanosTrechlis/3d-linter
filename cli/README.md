@@ -71,6 +71,17 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 
 Same repo state + same glossary + same base ref → byte-identical output, on any OS, offline. Locked by the golden test in `cmd/3dl/golden_test.go`; regenerate with `go test ./cmd/... -run TestGolden -update` after intended changes.
 
+## Speed (N3)
+
+`e2e/budget_test.go` holds diff-only mode to under 1 s, and under a tenth of a full check, on a generated 5,000-file repo with one changed file (local only, like the rest of `e2e`; `-short` skips it). Benchmarks cover scanning (`pkg/scan`) and matching (`pkg/rules/vocab`) on generated input:
+
+```console
+$ cd cli
+$ go test -run '^$' -bench . -benchmem -count 10 ./pkg/... > old.txt   # on the base branch
+$ go test -run '^$' -bench . -benchmem -count 10 ./pkg/... > new.txt   # with your change
+$ go run golang.org/x/perf/cmd/benchstat@latest old.txt new.txt
+```
+
 ## Architecture
 
 ```
