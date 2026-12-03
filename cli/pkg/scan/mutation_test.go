@@ -72,7 +72,8 @@ func TestSplitWordsEdges(t *testing.T) {
 		{"_private", []string{"private"}},
 		{"snake__case_", []string{"snake", "case"}},
 		{"a_Bc", []string{"a", "Bc"}},
-		{"getURLFor2D", []string{"get", "URL", "For2", "D"}},
+		{"getURLFor", []string{"get", "URL", "For"}},
+		{"parseV2Config", []string{"parse", "V2", "Config"}}, // an upper letter after a digit starts a word (deliberate: unicode.IsDigit(prev))
 		{"Ab", []string{"Ab"}},
 	} {
 		var got []string

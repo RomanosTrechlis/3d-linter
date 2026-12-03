@@ -62,6 +62,8 @@ $ gremlins unleash --integration --timeout-coefficient 3 ./...   # full suite in
 
 `LIVED` lines are code no test checks. A few are equivalent mutants (the change cannot alter behaviour) and are expected to stay alive.
 
+gremlins runs each mutant in a copy of `cli/` alone, so `e2e/TestActionGate` (it reads `../github-action/`) fails there and `--integration` then reports every mutant killed. Skip that test locally for an `--integration` run.
+
 ## License
 
 [Apache-2.0](LICENSE). The deterministic Gate — everything in this repo — is free forever.

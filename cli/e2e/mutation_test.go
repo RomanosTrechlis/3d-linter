@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,12 +13,21 @@ import (
 // These call pkg/diff directly against real git repos. They kill mutants
 // (issue #8) that pkg/diff's own tests cannot reach without git.
 
+func requireGit(t *testing.T) {
+	t.Helper()
+	if exec.Command("git", "--version").Run() != nil {
+		t.Skip("git not installed")
+	}
+}
+
 // The base must be compared from merge-base(base, HEAD): what the base branch
 // changed after the fork is not this change. A line main deletes would show
 // up as "added" in a plain diff against main.
 func TestChangedDiffsFromMergeBase(t *testing.T) {
+	requireGit(t)
 	dir := t.TempDir()
-	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "init", "-q")
+	git(t, dir, "symbolic-ref", "HEAD", "refs/heads/main") // init -b needs git 2.28+
 	writeTree(t, dir, map[string]string{"a.go": "a\n", "b.go": "b\nold\n"})
 	git(t, dir, "add", "-A")
 	git(t, dir, "commit", "-qm", "base")
@@ -39,6 +49,7 @@ func TestChangedDiffsFromMergeBase(t *testing.T) {
 }
 
 func TestChangedUntrackedLineCounts(t *testing.T) {
+	requireGit(t)
 	dir := t.TempDir()
 	git(t, dir, "init", "-q")
 	writeTree(t, dir, map[string]string{"keep.go": "k\n"})
@@ -63,6 +74,7 @@ func TestChangedUntrackedLineCounts(t *testing.T) {
 
 // git's own stderr is what explains a bad base; the bare exit status does not.
 func TestChangedErrorCarriesGitMessage(t *testing.T) {
+	requireGit(t)
 	dir := t.TempDir()
 	git(t, dir, "init", "-q")
 	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte("a\n"), 0o644); err != nil {

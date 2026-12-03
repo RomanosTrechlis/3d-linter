@@ -1,6 +1,7 @@
 package report
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -34,7 +35,28 @@ func TestSarifRuleDescriptionFallback(t *testing.T) {
 		{File: "a.go", Line: 1, Col: 1, Rule: "vocab"},
 		{File: "a.go", Line: 2, Col: 1, Rule: "naming"},
 	}})
-	if !strings.Contains(out, `"text": "naming"`) || !strings.Contains(out, ruleDescriptions["vocab"]) {
-		t.Errorf("rule descriptions wrong:\n%s", out)
+	var doc struct {
+		Runs []struct {
+			Tool struct {
+				Driver struct {
+					Rules []struct {
+						ID        string `json:"id"`
+						ShortDesc struct {
+							Text string `json:"text"`
+						} `json:"shortDescription"`
+					} `json:"rules"`
+				} `json:"driver"`
+			} `json:"tool"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil || len(doc.Runs) != 1 {
+		t.Fatalf("sarif: %v\n%s", err, out)
+	}
+	got := map[string]string{}
+	for _, r := range doc.Runs[0].Tool.Driver.Rules {
+		got[r.ID] = r.ShortDesc.Text
+	}
+	if got["vocab"] != ruleDescriptions["vocab"] || got["naming"] != "naming" {
+		t.Errorf("rule descriptions = %v", got)
 	}
 }
