@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
 // LineSet is file (slash-relative to repo root) → changed line numbers.
@@ -42,7 +44,13 @@ func Changed(root, base string) (LineSet, error) {
 			if f == "" {
 				continue
 			}
-			data, err := os.ReadFile(filepath.Join(root, f))
+			// Only files the scanner would read: a symlink to /dev/zero or a
+			// huge untracked log must not be read just to count its lines.
+			path := filepath.Join(root, f)
+			if info, err := os.Lstat(path); err != nil || !scan.Readable(info) {
+				continue
+			}
+			data, err := os.ReadFile(path)
 			if err != nil {
 				continue
 			}

@@ -86,6 +86,15 @@ var proseExts = map[string]bool{
 
 const maxFileSize = 1 << 20 // 1 MiB — bigger files are generated, not written
 
+// Readable reports whether a file with this Lstat info is ever read: regular
+// files up to the size limit. Symlinks are not followed (like symlinked
+// directories): a link can escape the root, scan a file twice, or point at a
+// device or FIFO that never stops reading. Diff-only mode uses it too, so both
+// read the same files.
+func Readable(info os.FileInfo) bool {
+	return info.Mode().IsRegular() && info.Size() <= maxFileSize
+}
+
 // IsGlossary reports whether name is a glossary file. Glossary files are
 // never scanned: they list the avoided words by definition.
 func IsGlossary(name string) bool {
@@ -109,12 +118,6 @@ func Walk(root string, opt Options) (*Model, error) {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() {
-			// Symlinks are not followed (like symlinked directories): a link can
-			// escape the root, scan a file twice, or point at a device or FIFO
-			// that never stops reading.
-			return nil
-		}
 		if skipNames[name] || skipExts[strings.ToLower(filepath.Ext(name))] ||
 			IsGlossary(name) || strings.Contains(name, ".min.") {
 			return nil
@@ -127,8 +130,8 @@ func Walk(root string, opt Options) (*Model, error) {
 		if opt.Only != nil && !opt.Only(rel) {
 			return nil
 		}
-		info, err := d.Info()
-		if err != nil || info.Size() > maxFileSize {
+		info, err := d.Info() // Lstat: a symlink reports as a symlink
+		if err != nil || !Readable(info) {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -179,7 +182,7 @@ func scanFile(rel string, data []byte, opt Options) File {
 			}
 			a := Allow{Word: seg[m[2]:m[3]], Line: ln}
 			if m[4] >= 0 {
-				a.Reason = cleanReason(seg[m[4]:m[5]])
+				a.Reason = cleanReason(seg[m[4]:m[5]], j+1 < len(starts))
 			}
 			f.Allows = append(f.Allows, a)
 			line = line[:s[0]] + strings.Repeat(" ", m[1]) + line[s[0]+m[1]:]
@@ -193,11 +196,18 @@ func scanFile(rel string, data []byte, opt Options) File {
 	return f
 }
 
-// cleanReason trims comment closers so `/* 3dl:allow x -- why */` keeps "why",
-// and a following comment's opener (`-- why */ /* 3dl:allow y ...`).
-func cleanReason(s string) string {
+// cleanReason trims comment closers so `/* 3dl:allow x -- why */` keeps "why".
+// When another directive follows on the line, the reason also ends in that
+// directive's comment opener (`-- why */ /* 3dl:allow y`); only then is it
+// trimmed, so a lone reason ending in "//" or "#" keeps it.
+func cleanReason(s string, followed bool) string {
 	s = strings.TrimSpace(s)
-	for _, suf := range []string{"/*", "<!--", "//", "*/", "-->", "#}"} {
+	if followed {
+		for _, suf := range []string{"/*", "<!--", "{#", "//", "#", "--"} {
+			s = strings.TrimSpace(strings.TrimSuffix(s, suf))
+		}
+	}
+	for _, suf := range []string{"*/", "-->", "#}"} {
 		s = strings.TrimSpace(strings.TrimSuffix(s, suf))
 	}
 	return s

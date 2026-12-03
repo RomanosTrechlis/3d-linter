@@ -67,7 +67,7 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 - Directories: `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`, `.svelte-kit`, `.next`, `.nuxt`, `.venv`, `venv`, `.tox`
 - In diff-only mode, every file the change did not touch (only changed files are read)
 - Files: binaries (a NUL byte in the first 8,000 bytes, as git decides), files over 1 MiB (exactly 1 MiB is scanned), lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
-- Symlinks, to files or directories, inside or outside the tree — they are never followed
+- Symlinks, to files or directories, inside or outside the tree — they are never followed, in diff-only mode too. The one exception is a symlinked glossary, which is read, so projects can share one
 - Unreadable files (skipped silently, the scan goes on)
 - String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter in v1)
 
