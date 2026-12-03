@@ -1,0 +1,10 @@
+# Docs-heavy: the Rust book's teaching vocabulary.
+terms:
+  - use: trait
+    avoid: [interface]
+    reason: Rust has traits; "interface" imports another language's model
+  - use: closure
+    avoid: [lambda]
+  - use: panic
+    avoid: [crash]
+    reason: a panic unwinds or aborts by design; "crash" implies a bug

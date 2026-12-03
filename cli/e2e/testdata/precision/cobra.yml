@@ -1,0 +1,13 @@
+# A CLI framework's own language: what cobra's maintainers might gate on.
+terms:
+  - use: flag
+    avoid: [switch]
+    reason: pflag calls them flags; "switch" also reads as the Go keyword
+  - use: argument
+    avoid: [param]
+    reason: positional values are arguments (Args, ValidArgs)
+  - use: subcommand
+    avoid: [child command]
+  - use: completion
+    avoid: [autocomplete]
+    reason: the feature and its generated scripts are "completion"

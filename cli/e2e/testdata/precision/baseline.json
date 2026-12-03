@@ -1,0 +1,36 @@
+{
+  "book": {
+    "commit": "c976903459e37407cfa6964530ea3469957b3549",
+    "total": 90,
+    "terms": {
+      "panic": 28,
+      "trait": 62
+    }
+  },
+  "cobra": {
+    "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+    "total": 30,
+    "terms": {
+      "argument": 12,
+      "completion": 1,
+      "flag": 17
+    }
+  },
+  "requests": {
+    "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+    "total": 93,
+    "terms": {
+      "adapter": 16,
+      "hook": 8,
+      "session": 69
+    }
+  },
+  "zustand": {
+    "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+    "total": 17,
+    "terms": {
+      "selector": 1,
+      "store": 16
+    }
+  }
+}
