@@ -48,6 +48,17 @@ $ go test ./e2e/ -v   # e2e only: builds the real 3dl binary and runs it like a 
 $ go test ./cmd/... -run TestGolden -update   # regenerate goldens after intended changes
 ```
 
+Mutation testing (local only, not run in CI) uses [gremlins](https://github.com/go-gremlins/gremlins):
+
+```console
+$ go install github.com/go-gremlins/gremlins/cmd/gremlins@latest
+$ cd cli
+$ gremlins unleash ./...                                          # each mutant runs only its own package's tests (~1 min)
+$ gremlins unleash --integration --timeout-coefficient 3 ./...   # full suite incl. cli/e2e per mutant (~3 min)
+```
+
+`LIVED` lines are code no test checks. A few are equivalent mutants (the change cannot alter behaviour) and are expected to stay alive.
+
 ## License
 
 [Apache-2.0](LICENSE). The deterministic Gate — everything in this repo — is free forever.
