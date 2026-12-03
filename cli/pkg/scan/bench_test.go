@@ -41,8 +41,7 @@ func writeBenchTree(b *testing.B, n int) string {
 // BenchmarkWalk is a full audit's scan: walk, read and tokenize every file.
 func BenchmarkWalk(b *testing.B) {
 	root := writeBenchTree(b, 1000)
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		if _, err := Walk(root, Options{}); err != nil {
 			b.Fatal(err)
 		}
@@ -53,8 +52,7 @@ func BenchmarkWalk(b *testing.B) {
 func BenchmarkWalkOnly(b *testing.B) {
 	root := writeBenchTree(b, 1000)
 	only := func(rel string) bool { return rel == "pkg010/file0500.go" }
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		if _, err := Walk(root, Options{Only: only}); err != nil {
 			b.Fatal(err)
 		}
@@ -65,8 +63,7 @@ func BenchmarkWalkOnly(b *testing.B) {
 func BenchmarkScanFile(b *testing.B) {
 	data := []byte(benchSource(0))
 	b.SetBytes(int64(len(data)))
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		scanFile("svc/a.go", data, Options{})
 	}
 }

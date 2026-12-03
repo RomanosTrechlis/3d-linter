@@ -44,8 +44,7 @@ func BenchmarkCheck(b *testing.B) {
 		}
 		m.Files = append(m.Files, f)
 	}
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		p.Check(m)
 	}
 }

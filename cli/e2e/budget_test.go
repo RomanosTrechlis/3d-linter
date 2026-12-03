@@ -39,6 +39,14 @@ func TestDiffModeTimeBudget(t *testing.T) {
 	git(t, root, "commit", "-qm", "base")
 	writeTree(t, root, map[string]string{"pkg050/file2500.go": body + "// the user\n"})
 
+	// A fixed budget alone stops catching "diff mode reads every file" once a
+	// full scan of this tree gets under a second (parallel Walk, fast machine),
+	// so diff mode must also stay well below a full scan, measured here.
+	start := time.Now()
+	run(t, root, nil, "check")
+	full := time.Since(start)
+	limit := min(budget, full/10)
+
 	// Best of three: the budget guards the code path, not a noisy machine.
 	best := time.Hour
 	for range 3 {
@@ -48,9 +56,12 @@ func TestDiffModeTimeBudget(t *testing.T) {
 		if code != 1 || !strings.Contains(out, "pkg050/file2500.go:81:") || !strings.Contains(out, "1 finding(s)") {
 			t.Fatalf("exit %d, want 1 with the one new finding\n%s%s", code, out, errOut)
 		}
+		if best < limit {
+			break
+		}
 	}
-	t.Logf("3dl check --diff HEAD on %d files: %v (best of 3)", files, best)
-	if best > budget {
-		t.Errorf("diff mode took %v, budget %v (N3)", best, budget)
+	t.Logf("3dl check --diff HEAD on %d files: %v (best run); full check: %v", files, best, full)
+	if best >= limit {
+		t.Errorf("diff mode took %v, limit %v (budget %v, full check %v / 10) (N3)", best, limit, budget, full)
 	}
 }
