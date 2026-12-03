@@ -119,6 +119,12 @@ func Discover(root string) ([]*Glossary, error) {
 		if !scan.IsGlossary(d.Name()) {
 			return nil
 		}
+		// Unlike scanned files, a symlinked glossary is followed: a monorepo may
+		// share one glossary. A FIFO or device would block the read, so only a
+		// regular target is loaded; a broken link still fails in Load.
+		if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
+			return nil
+		}
 		rel, err := filepath.Rel(root, filepath.Dir(path))
 		if err != nil {
 			return err

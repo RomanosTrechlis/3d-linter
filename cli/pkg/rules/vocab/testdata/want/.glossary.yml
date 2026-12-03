@@ -1,0 +1,25 @@
+# Fixture glossary for want_test.go. Each fixture line marks its expected
+# Findings with a trailing want annotation listing the matched tokens.
+scope:
+  exclude: ["excluded/**"]
+terms:
+  - use: practitioner
+    avoid: [user]
+  - use: bulletin
+    avoid: [news]
+  - use: taxonomy
+    avoid: [category]
+  - use: crate
+    avoid: [box]
+  - use: allowlist
+    avoid: [blacklist, white list]
+  - use: vice mark
+    avoid: [mark]
+  - use: waypoint
+    avoid: [point]
+  - use: ασκούμενος
+    avoid: [χρήστης]
+  - use: journal
+    avoid: [diary]
+    scope:
+      include: ["**/*.md"]
