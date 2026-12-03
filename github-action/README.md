@@ -12,8 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # full history so diff-only mode can find the merge base
       - uses: RomanosTrechlis/3d-linter/github-action@master
 ```
 
@@ -28,7 +26,9 @@ terms:
 
 `3dl init` writes both files for you. The action builds the CLI inside the runner, so there is no separate binary to fetch or trust.
 
-Use `fetch-depth: 0`. With the default shallow checkout the action falls back to a direct diff against the fetched base branch. That matches the PR's added lines only while the base tip is still the premerged commit's parent: if the base moved on since (a re-run job, or a push racing the checkout), lines the base changed since then are gated as if the PR added them.
+The default shallow checkout (`fetch-depth: 1`) is enough. The action fetches the base branch and then deepens the checked-out commit's history (`git fetch --deepen`, 1 level first, then 10, 100 and 1000) until the base and HEAD share a merge base, and diffs from that. On a `pull_request` checkout one level always suffices, because GitHub's premerged commit has the base tip it was made from as its first parent. So a base that moved on since the merge ref was made (a re-run job, or a push racing the checkout) no longer counts the base's later changes as the PR's.
+
+You only need `fetch-depth: 0` when no merge base turns up within those 1,111 levels: for example a push build with `base` set, on a branch that forked from the base more than 1,111 commits ago. The step then prints a note on stderr and falls back to diffing against the base tip, which can gate lines the base changed after the PR forked. With `fetch-depth: 0` the action fetches nothing extra and behaves exactly as `3dl check --diff origin/<base>`.
 
 ## Inputs
 
