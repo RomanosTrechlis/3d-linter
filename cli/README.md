@@ -44,6 +44,8 @@ Words inside one of your own canonical `use` terms are never flagged: with `use:
 
 **Write avoid words in singular.** `user` also matches `users`, but an avoid word is never reduced: `avoid: [news]` matches `news` only, not the unrelated `new`. When an avoid word ends in `s`, `3dl` prints a warning on stderr (your report on stdout is unaffected). Plural expansion is English-only (`s`/`es`/`ies`); for other languages list the plural forms you want.
 
+**Multi-word avoid terms match identifiers only.** `avoid: [end user]` flags `endUser` and `end_user`, but not the two separate words "end user" in a comment or doc; `3dl` warns on stderr when an avoid term has several words. An empty avoid word is a glossary error.
+
 Matching is Unicode-aware, so Greek, accented Latin and other scripts work, and case-folding handles the final sigma (`χρήστης` ≙ `ΧΡΉΣΤΗΣ`). Reported columns are byte offsets.
 
 > That HTML comment above is a live suppression — this repo gates itself with its own glossary.
@@ -60,7 +62,8 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 
 ## What is deliberately skipped
 
-- Directories: `.git`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`
+- Directories: `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`, `.svelte-kit`, `.next`, `.nuxt`, `.venv`, `venv`, `.tox`
+- In diff-only mode, every file the change did not touch (only changed files are read)
 - Files: binaries, files > 1 MiB, lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
 - String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter in v1)
 

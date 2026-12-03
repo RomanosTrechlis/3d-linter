@@ -75,6 +75,26 @@ func TestPluralAvoidWordWarns(t *testing.T) {
 	}
 }
 
+func TestAvoidWordValidation(t *testing.T) {
+	load := func(avoid string) (*Glossary, error) {
+		path := filepath.Join(t.TempDir(), ".glossary.yml")
+		if err := os.WriteFile(path, []byte("terms:\n  - use: practitioner\n    avoid: "+avoid+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return Load(path, "")
+	}
+	if _, err := load(`[user, ""]`); err == nil {
+		t.Error(`an empty avoid word flags every lone "s" (it's); it must be a load error`)
+	}
+	g, err := load("[end user]")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Warnings) != 1 || !strings.Contains(g.Warnings[0], "prose") {
+		t.Errorf("a multi-word avoid word must warn that prose is not matched: %q", g.Warnings)
+	}
+}
+
 func TestCanonicalUseTermProtection(t *testing.T) {
 	g := &Glossary{Terms: []Term{
 		{Use: "vice mark", Avoid: []string{"mark"}},

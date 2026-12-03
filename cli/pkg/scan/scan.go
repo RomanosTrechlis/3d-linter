@@ -48,7 +48,8 @@ type Allow struct {
 
 // Options controls extraction.
 type Options struct {
-	Strings bool // scan string literal contents too (opt-in per F4)
+	Strings bool                  // scan string literal contents too (opt-in per F4)
+	Only    func(rel string) bool // when set, scan only the slash paths it accepts (diff-only mode)
 }
 
 var skipDirs = map[string]bool{
@@ -56,6 +57,7 @@ var skipDirs = map[string]bool{
 	"node_modules": true, "vendor": true, "testdata": true,
 	"dist": true, "build": true, "target": true, "__pycache__": true,
 	".svelte-kit": true, ".next": true, ".nuxt": true, // framework build output
+	".venv": true, "venv": true, ".tox": true, // Python environments: third-party code
 }
 
 // SkipDir reports whether a directory name is never scanned (also used by
@@ -111,6 +113,14 @@ func Walk(root string, opt Options) (*Model, error) {
 			IsGlossary(name) || strings.Contains(name, ".min.") {
 			return nil
 		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if opt.Only != nil && !opt.Only(rel) {
+			return nil
+		}
 		info, err := d.Info()
 		if err != nil || info.Size() > maxFileSize {
 			return nil
@@ -122,11 +132,7 @@ func Walk(root string, opt Options) (*Model, error) {
 		if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
 			return nil // binary
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		f := scanFile(filepath.ToSlash(rel), data, opt)
+		f := scanFile(rel, data, opt)
 		if len(f.Tokens) > 0 || len(f.Allows) > 0 {
 			m.Files = append(m.Files, f)
 		}
@@ -241,8 +247,12 @@ func tokenize(line string, ln int) []Token {
 // "ΧΡΉΣΤΗΣ" and "χρήστης" would never meet.
 func Key(s string) string {
 	s = strings.ToLower(s)
-	return strings.NewReplacer("-", "", "_", "", " ", "", "ς", "σ").Replace(s)
+	return keyReplacer.Replace(s)
 }
+
+// Built once: Key runs for every token, and building a Replacer per call
+// dominated scan time.
+var keyReplacer = strings.NewReplacer("-", "", "_", "", " ", "", "ς", "σ")
 
 type span struct{ start, end int }
 

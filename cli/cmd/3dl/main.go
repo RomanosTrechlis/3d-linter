@@ -75,15 +75,18 @@ func run(dir string, o runOpts) (engine.Result, error) {
 			fmt.Fprintln(os.Stderr, "3dl: warning:", w)
 		}
 	}
-	model, err := scan.Walk(abs, scan.Options{Strings: o.strings})
-	if err != nil {
-		return engine.Result{}, err
-	}
+	opt := scan.Options{Strings: o.strings}
 	var changed diff.LineSet
 	if o.base != "" {
 		if changed, err = diff.Changed(abs, o.base); err != nil {
 			return engine.Result{}, err
 		}
+		// N3: a PR touching 3 files reads 3 files, not the whole repo.
+		opt.Only = func(rel string) bool { return changed[rel] != nil }
+	}
+	model, err := scan.Walk(abs, opt)
+	if err != nil {
+		return engine.Result{}, err
 	}
 	return engine.Run(model, changed, []engine.Pack{vocab.New(gs)}), nil
 }

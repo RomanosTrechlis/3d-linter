@@ -26,7 +26,11 @@ func Changed(root, base string) (LineSet, error) {
 	if out, err := git(root, "merge-base", base, "HEAD"); err == nil {
 		target = strings.TrimSpace(out)
 	}
-	out, err := git(root, "-c", "core.quotepath=false", "diff", "-U0", "--no-color", target)
+	// --relative: paths from root, like the scanner's (root may be a subfolder).
+	// The rest pins the output format against the user's git config
+	// (diff.external, diff.mnemonicPrefix, diff.noprefix).
+	out, err := git(root, "-c", "core.quotepath=false", "diff", "-U0", "--no-color",
+		"--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", target)
 	if err != nil {
 		return nil, fmt.Errorf("git diff against %q failed: %v", base, err)
 	}
@@ -76,16 +80,25 @@ var hunkRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
 func parseUnified(r io.Reader) LineSet {
 	set := LineSet{}
 	cur := ""
+	header := false // inside a file header: an added line "++ x" also starts with "+++ "
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for sc.Scan() {
 		line := sc.Text()
-		if strings.HasPrefix(line, "+++ ") {
+		if strings.HasPrefix(line, "diff --git ") {
+			header = true
+			continue
+		}
+		if header && strings.HasPrefix(line, "+++ ") {
 			cur = newFilePath(line[4:])
 			continue
 		}
 		m := hunkRe.FindStringSubmatch(line)
-		if m == nil || cur == "" {
+		if m == nil {
+			continue
+		}
+		header = false
+		if cur == "" {
 			continue
 		}
 		start, _ := strconv.Atoi(m[1])
