@@ -73,7 +73,7 @@ Same repo state + same glossary + same base ref → byte-identical output, on an
 
 ## Speed (N3)
 
-`e2e/budget_test.go` holds diff-only mode to under 1 s on a generated 5,000-file repo with one changed file (local only, like the rest of `e2e`; `-short` skips it). Benchmarks cover scanning (`pkg/scan`) and matching (`pkg/rules/vocab`) on generated input:
+`e2e/budget_test.go` holds diff-only mode to under 1 s, and under a tenth of a full check, on a generated 5,000-file repo with one changed file (local only, like the rest of `e2e`; `-short` skips it). Benchmarks cover scanning (`pkg/scan`) and matching (`pkg/rules/vocab`) on generated input:
 
 ```console
 $ cd cli
