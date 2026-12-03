@@ -186,7 +186,7 @@ func TestActionGate(t *testing.T) {
 			dir := checkoutPR(t, origins[c.baseMovesOn], c.shallow)
 			cmd := exec.Command(bash, "-c", script)
 			cmd.Dir = dir
-			cmd.Env = append(os.Environ(), "RUNNER_TEMP="+filepath.Dir(bin),
+			cmd.Env = append(os.Environ(), "GOCOVERDIR="+coverDir, "RUNNER_TEMP="+filepath.Dir(bin),
 				"BASE="+c.base, "FORMAT="+c.format, "EXTRA="+c.extra)
 			var out, errb bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &errb
