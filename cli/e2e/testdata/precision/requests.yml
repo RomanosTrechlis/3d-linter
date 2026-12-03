@@ -1,0 +1,17 @@
+# An HTTP client library's own language.
+terms:
+  # Probe, not a Term a team would ship: requests is an HTTP client library, so
+  # this measures generic and third-party words (http.client, client_cert).
+  - use: session
+    avoid: [client]
+    reason: requests.Session carries cookies and pooling; "client" is the whole library
+  # The project's own name is "Transport Adapter"; as the use Term it keeps
+  # that phrase from matching while a bare "transport" still does.
+  - use: transport adapter
+    avoid: [transport, driver]
+    reason: HTTPAdapter is the mounted transport adapter
+  - use: hook
+    avoid: [callback]
+    reason: event handlers are registered as hooks
+  - use: response
+    avoid: [reply]
