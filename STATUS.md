@@ -1,7 +1,7 @@
 # STATUS — 3d-linter
 
 **Status:** Active development
-**Last updated:** 2026-11-15
+**Last updated:** 2026-12-03
 **Stack:** Go (CLI engine) + composite GitHub Action + static HTML website (no build step)
 **Repo:** master · clean
 
@@ -12,13 +12,14 @@
 - `cli/` — the `3dl` Go CLI; the whole engine (scanning, rule packs, diff mapping, reporting) lives here
 - `github-action/` — thin composite GitHub Action wrapping the CLI for inline PR annotations
 - `docs/SPEC.md` — the product spec / behavioral contract
-- `website/` — static marketing site (zero JS, no build step), deployed to the Hostinger VPS on change
+- `website/` — static marketing site (no build step; one self-hosted Umami analytics script), deployed to the Hostinger VPS on change
 - `.glossary.yml` — the project's own glossary (dogfoods the tool on itself)
 - `graphify-out/` — generated knowledge graph of the repo (`GRAPH_REPORT.md` is the readable summary)
 
 ## Notes
 - v0 is implemented: glossary loading (multi-glossary, nearest-ancestor), regex token scanner, diff-only gating, reasoned suppressions, text/json/sarif/github output, GitHub Action, and a golden-output determinism test.
 - Matching hardening (Nov 2026): Unicode-aware tokenizing (Greek and accented terms match, final sigma folded), avoid words are never singularized (`avoid: [news]` no longer matches `new`) with a stderr warning when one ends in "s", and diff mapping handles a last line with no trailing newline and tab-terminated paths. New CLI, engine and report tests plus github/sarif golden outputs.
+- Audit fixes (Dec 2026): diff-only mode works from subfolders, ignores the user's git diff config and only reads changed files; full scans skip Python virtualenvs; ~2.5× faster tokenizing. New `cli/e2e/` suite tests the built binary end to end; it skips itself on GitHub Actions for now.
 - CI is cost-guarded: Linux only on push and PR; the Windows and macOS golden check runs only on `v*` tags and manual dispatch. Both workflows have job timeouts and concurrency groups.
 - Project name is still an open item (SPEC §8) — needs settling before the GitHub Action can be published to the Marketplace.
 - Deliberately not yet built: Contextive import, tree-sitter declaration awareness, `3dl fix`, pre-commit/GitLab recipes, IDE surface, Advisor (AI) features.

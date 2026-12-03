@@ -43,7 +43,8 @@ Deliberately **not** built yet, per the spec's priority ladder: Contextive impor
 
 ```console
 $ cd cli
-$ go test ./...       # includes the golden-output lock (N1)
+$ go test ./...       # includes the golden-output lock (N1) and the e2e suite
+$ go test ./e2e/ -v   # e2e only: builds the real 3dl binary and runs it like a user
 $ go test ./cmd/... -run TestGolden -update   # regenerate goldens after intended changes
 ```
 
