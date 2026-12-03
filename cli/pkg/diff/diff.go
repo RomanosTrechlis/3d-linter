@@ -81,10 +81,15 @@ func parseUnified(r io.Reader) LineSet {
 	set := LineSet{}
 	cur := ""
 	header := false // inside a file header: an added line "++ x" also starts with "+++ "
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for sc.Scan() {
-		line := sc.Text()
+	// No line-length cap (unlike bufio.Scanner): a long added line, e.g. a
+	// minified bundle, must not end parsing and drop every later file.
+	br := bufio.NewReader(r)
+	for {
+		line, err := br.ReadString('\n')
+		if line == "" && err != nil {
+			break
+		}
+		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
 		if strings.HasPrefix(line, "diff --git ") {
 			header = true
 			continue
