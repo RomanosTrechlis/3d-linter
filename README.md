@@ -48,7 +48,10 @@ $ go test ./e2e/ -v   # e2e only: builds the real 3dl binary and runs it like a 
 $ rm -rf cover cover.txt && E2E_COVER_DIR=$PWD/cover go test -count=1 ./e2e/ && go tool covdata percent -i cover  # what the e2e suite reaches
 $ go tool covdata textfmt -i cover -o cover.txt && go tool cover -html cover.txt  # line by line
 $ go test ./cmd/... -run TestGolden -update   # regenerate goldens after intended changes
+$ PRECISION=1 go test ./e2e/ -run TestPrecision -v   # local-only: false-positive baseline on real repos
 ```
+
+See [cli/e2e/testdata/precision/README.md](cli/e2e/testdata/precision/README.md) for reviewing those Findings and updating the baseline.
 
 ## License
 
