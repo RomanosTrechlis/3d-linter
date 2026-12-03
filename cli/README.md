@@ -23,7 +23,7 @@ Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE
 
 ## The glossary
 
-`.glossary.yml`, discovered anywhere in the tree. In a monorepo, the **nearest ancestor** glossary owns a file — each project can keep its own language.
+`.glossary.yml` (or `.glossary.yaml`), discovered anywhere in the tree. In a monorepo, the **nearest ancestor** glossary owns a file — each project can keep its own language.
 
 ```yaml
 scope:                      # optional, relative to this glossary's folder
@@ -46,7 +46,7 @@ Words inside one of your own canonical `use` terms are never flagged: with `use:
 
 **Multi-word avoid terms match identifiers only.** `avoid: [end user]` flags `endUser` and `end_user`, but not the two separate words "end user" in a comment or doc; `3dl` warns on stderr when an avoid term has several words. An empty avoid word is a glossary error.
 
-Matching is Unicode-aware, so Greek, accented Latin and other scripts work, and case-folding handles the final sigma (`χρήστης` ≙ `ΧΡΉΣΤΗΣ`). Reported columns are byte offsets.
+Matching is Unicode-aware, so Greek, accented Latin and other scripts work, and case-folding handles the final sigma (`χρήστης` ≙ `ΧΡΉΣΤΗΣ`). Reported columns are byte offsets: a UTF-8 BOM counts as 3 bytes on line 1, and a CRLF line ending never shifts a column.
 
 > That HTML comment above is a live suppression — this repo gates itself with its own glossary.
 
@@ -58,13 +58,17 @@ Inline, and the reason is mandatory — a bare allow does not suppress:
 id := profile.user // 3dl:allow user -- passport API field, not ours to rename
 ```
 
+Several directives may share a line (`3dl:allow user -- why 3dl:allow client -- why`); each needs its own reason, and they also work inside `/* */` and `<!-- -->`.
+
 Suppressed Findings stay visible: they are counted in every report and carried in SARIF with their justification.
 
 ## What is deliberately skipped
 
 - Directories: `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`, `.svelte-kit`, `.next`, `.nuxt`, `.venv`, `venv`, `.tox`
 - In diff-only mode, every file the change did not touch (only changed files are read)
-- Files: binaries, files > 1 MiB, lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
+- Files: binaries (a NUL byte in the first 8,000 bytes, as git decides), files over 1 MiB (exactly 1 MiB is scanned), lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
+- Symlinks, to files or directories, inside or outside the tree — they are never followed, in diff-only mode too. The one exception is a symlinked glossary, which is read, so projects can share one
+- Unreadable files (skipped silently, the scan goes on)
 - String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter in v1)
 
 ## Determinism (N1)
