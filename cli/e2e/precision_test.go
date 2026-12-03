@@ -26,7 +26,6 @@ var precisionRepos = []struct{ name, url, commit string }{
 
 type precisionSummary struct {
 	Commit string         `json:"commit"`
-	Total  int            `json:"total"`
 	Terms  map[string]int `json:"terms"` // canonical use → findings
 }
 
@@ -71,7 +70,7 @@ func TestPrecision(t *testing.T) {
 		if err := json.Unmarshal([]byte(out), &res); err != nil {
 			t.Fatalf("%s: %v", r.name, err)
 		}
-		s := precisionSummary{Commit: r.commit, Total: len(res.Findings), Terms: map[string]int{}}
+		s := precisionSummary{Commit: r.commit, Terms: map[string]int{}}
 		// One line per finding with its source line, for reviewing false positives by eye.
 		var review strings.Builder
 		for _, f := range res.Findings {
@@ -84,7 +83,7 @@ func TestPrecision(t *testing.T) {
 		if err := os.WriteFile(reviewPath, []byte(review.String()), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("%-9s %4d finding(s) %v — review: %s", r.name, s.Total, s.Terms, reviewPath)
+		t.Logf("%-9s %4d finding(s) %v — review: %s", r.name, len(res.Findings), s.Terms, reviewPath)
 	}
 
 	if *update {
@@ -130,22 +129,48 @@ func TestPrecision(t *testing.T) {
 	}
 }
 
-// checkout leaves dir at commit, cloning only that commit on first use.
+// checkout leaves dir at commit with a pristine tree, fetching only that
+// commit on first use. A reset runs every time because reviewers open the
+// cached files from the .findings.tsv paths and may edit them.
 func checkout(t *testing.T, dir, url, commit string) {
 	t.Helper()
-	if out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output(); err == nil &&
-		strings.TrimSpace(string(out)) == commit {
-		return
+	if out, err := cleanGit(dir, "rev-parse", "HEAD"); err != nil || strings.TrimSpace(out) != commit {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"init", "-q", "--template="}, {"fetch", "-q", "--depth", "1", url, commit}} {
+			if out, err := cleanGit(dir, args...); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		t.Fatal(err)
+	for _, args := range [][]string{{"reset", "-q", "--hard", commit}, {"clean", "-qfdx"}} {
+		if out, err := cleanGit(dir, args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
+}
+
+// cleanGit runs git in dir independent of the user's git config and
+// environment, so templates, hooks paths, submodule recursion or an exported
+// GIT_DIR cannot change which tree gets audited.
+func cleanGit(dir string, args ...string) (string, error) {
+	full := append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false",
+		"-c", "core.autocrlf=false"}, args...)
+	cmd := exec.Command("git", full...)
+	for _, kv := range os.Environ() {
+		switch strings.SplitN(kv, "=", 2)[0] {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES":
+		default:
+			cmd.Env = append(cmd.Env, kv)
+		}
 	}
-	git(t, dir, "init", "-q")
-	git(t, dir, "fetch", "-q", "--depth", "1", url, commit)
-	git(t, dir, "checkout", "-q", "FETCH_HEAD")
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	out, err := cmd.CombinedOutput()
+	return string(out), err
 }
 
 func sourceLine(path string, n int) string {

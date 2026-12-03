@@ -1,8 +1,10 @@
 # A CLI framework's own language: what cobra's maintainers might gate on.
 terms:
+  # Probe, not a Term a team would ship: "switch" is a Go keyword, so this
+  # measures the keyword false-positive class (see README.md).
   - use: flag
     avoid: [switch]
-    reason: pflag calls them flags; "switch" also reads as the Go keyword
+    reason: pflag calls them flags
   - use: argument
     avoid: [param]
     reason: positional values are arguments (Args, ValidArgs)
