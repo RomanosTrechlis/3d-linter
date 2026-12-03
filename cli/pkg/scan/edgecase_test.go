@@ -161,6 +161,8 @@ func TestAllowDirectiveEdgeCases(t *testing.T) {
 			[]Allow{{"user", "py a", 1}, {"client", "py b", 1}}},
 		{"two sql comments", "-- 3dl:allow user -- sql a -- 3dl:allow client -- sql b",
 			[]Allow{{"user", "sql a", 1}, {"client", "sql b", 1}}},
+		{"only one opener is trimmed", "// 3dl:allow user -- ported from C# // 3dl:allow client -- b",
+			[]Allow{{"user", "ported from C#", 1}, {"client", "b", 1}}},
 		{"lone reason keeps its trailing slashes", "// 3dl:allow user -- path is a/b//",
 			[]Allow{{"user", "path is a/b//", 1}}},
 		{"dashes inside a reason", "// 3dl:allow user -- see RFC -- section 2",

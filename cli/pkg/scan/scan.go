@@ -203,8 +203,12 @@ func scanFile(rel string, data []byte, opt Options) File {
 func cleanReason(s string, followed bool) string {
 	s = strings.TrimSpace(s)
 	if followed {
+		// One opener only: "ported from C# //" must keep its "#".
 		for _, suf := range []string{"/*", "<!--", "{#", "//", "#", "--"} {
-			s = strings.TrimSpace(strings.TrimSuffix(s, suf))
+			if strings.HasSuffix(s, suf) {
+				s = strings.TrimSpace(strings.TrimSuffix(s, suf))
+				break
+			}
 		}
 	}
 	for _, suf := range []string{"*/", "-->", "#}"} {
