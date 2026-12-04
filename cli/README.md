@@ -27,14 +27,15 @@ Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE
 
 ```yaml
 scope:                      # optional, relative to this glossary's folder
-  exclude: ["**/generated/**"]
+  include: ["src/**"]       # if given, only matching files are checked
+  exclude: ["**/generated/**"] # exclude wins over include
 terms:
   - use: practitioner       # the canonical term
     avoid: [user, customer] # forbidden synonyms, written in singular — exact tokens,
                             # plus trivial plural/case variants (user ≙ Users). Never semantic.
     definition: A person following their daily practice.
     reason: '"user" is too generic and "customer" implies payment'
-    scope:                  # optional per-term override
+    scope:                  # optional: narrows where this term applies, inside the glossary's scope
       exclude: ["auth/**"]
 ```
 

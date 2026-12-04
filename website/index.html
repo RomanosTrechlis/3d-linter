@@ -119,6 +119,19 @@
   .surface .when.now { color: var(--good); }
   .surface .when.soon { color: var(--muted); }
 
+  h3.sub { font-size: 21px; margin: 44px 0 6px; }
+  p.note { color: var(--muted); font-size: 15.5px; margin-top: 16px; max-width: 760px; }
+  ul.checks.notes li::before { content: "•"; color: var(--accent); }
+  .scroll { overflow-x: auto; }
+  pre, code { font-variant-ligatures: none; } /* keep <!-- and -- literal */
+  @media (max-width: 600px) {
+    header.site { flex-direction: column; align-items: flex-start; gap: 10px; }
+    nav a { margin: 0 18px 0 0; }
+    th, td { padding: 10px 12px; }
+  }
+  @media (min-width: 601px) { .ref td:first-child { white-space: nowrap; } }
+  td + td code, .flags td:first-child { white-space: nowrap; }
+
   footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--muted); font-size: 14.5px; }
   footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 </style>
@@ -149,6 +162,7 @@
       <a href="#how">How it works</a>
       <a href="#law">The law</a>
       <a href="#start">Get started</a>
+      <a href="#reference">Reference</a>
       <a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a>
     </nav>
   </header>
@@ -244,6 +258,7 @@ says <span class="c-ok">"practitioner"</span>:
       Same input, same verdict, every run, offline — that's what a merge-blocking check owes you.
       No LLM ever sits in the blocking path.
     </p>
+    <div class="scroll">
     <table class="free">
       <tr>
         <th></th>
@@ -266,6 +281,7 @@ says <span class="c-ok">"practitioner"</span>:
         <td>Your own LLM API key. Your code never transits ours.</td>
       </tr>
     </table>
+    </div>
   </div>
 </section>
 
@@ -290,6 +306,13 @@ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
       - <span class="c-key">uses:</span> actions/checkout@v4
         <span class="c-key">with:</span> { <span class="c-key">fetch-depth:</span> 0 }
       - <span class="c-key">uses:</span> RomanosTrechlis/3d-linter/github-action@v1</code></pre>
+    <p class="note">
+      <code>fetch-depth: 0</code> is optional: on the default shallow checkout the action fetches just
+      enough history to find the merge base. Inputs: <code>base</code> (defaults to the PR's base branch),
+      <code>format</code> (<code>github</code> for inline annotations, or <code>sarif</code> for code scanning)
+      and <code>args</code> (extra flags, such as <code>--strings</code>). <code>@v1</code> follows the latest
+      v1.x release; pin <code>@v1.0.0</code> or a commit SHA to freeze it.
+    </p>
 
     <div class="surfaces">
       <div class="surface"><div class="name">Go CLI</div><div class="when now">available</div></div>
@@ -298,6 +321,132 @@ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
       <div class="surface"><div class="name">Jenkins</div><div class="when soon">planned</div></div>
       <div class="surface"><div class="name">pre-commit</div><div class="when soon">planned</div></div>
     </div>
+    <p class="note">
+      No wrapper for your CI yet? The binary already runs there:
+      <code>3dl check --diff "$BASE" --format sarif</code> works in any runner, and the SARIF goes wherever
+      your platform reads it.
+    </p>
+  </div>
+</section>
+
+<section id="reference">
+  <div class="wrap">
+    <h2>Reference</h2>
+    <p class="lead">
+      Everything the CLI and the glossary accept. The
+      <a href="https://github.com/RomanosTrechlis/3d-linter/blob/master/cli/README.md">CLI README</a>
+      has the full details.
+    </p>
+
+    <h3 class="sub">Commands</h3>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Command</th><th>What it does</th></tr>
+      <tr>
+        <td><code>3dl check --diff BASE</code></td>
+        <td>Gates only the lines added or changed since <code>BASE</code>, counted from the merge base. Untracked files count whole. This is what CI runs.</td>
+      </tr>
+      <tr>
+        <td><code>3dl check [path]</code></td>
+        <td>Gates the whole tree.</td>
+      </tr>
+      <tr>
+        <td><code>3dl audit [path]</code></td>
+        <td>Scans the whole tree and reports without failing. Add <code>--gate</code> to fail on Findings.</td>
+      </tr>
+      <tr>
+        <td><code>3dl init [path]</code></td>
+        <td>Writes a starter <code>.glossary.yml</code> and <code>.github/workflows/3dl.yml</code>. Files that already exist are left alone.</td>
+      </tr>
+    </table>
+    </div>
+    <p class="note">Flags for <code>check</code> and <code>audit</code>:</p>
+    <div class="scroll">
+    <table class="ref flags">
+      <tr>
+        <td><code>--format</code></td>
+        <td><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations.</td>
+      </tr>
+      <tr>
+        <td><code>--glossary FILE</code></td>
+        <td>Use this one glossary instead of finding them in the tree.</td>
+      </tr>
+      <tr>
+        <td><code>--strings</code></td>
+        <td>Also check the contents of string literals, which are skipped by default.</td>
+      </tr>
+    </table>
+    </div>
+    <p class="note">
+      Exit codes: <code>0</code> clean, <code>1</code> Findings, <code>2</code> error, such as a glossary
+      that does not parse or a base ref that does not exist.
+    </p>
+
+    <h3 class="sub">Glossary</h3>
+    <p class="note">Every field but <code>use</code> is optional:</p>
+<pre><code><span class="c-key">scope:</span>                        <span class="c-com"># globs relative to this file's folder</span>
+  <span class="c-key">include:</span> [<span class="c-str">"src/**"</span>, <span class="c-str">"docs/**"</span>]
+  <span class="c-key">exclude:</span> [<span class="c-str">"**/generated/**"</span>]
+<span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user, customer]
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic and "customer" implies payment'</span>
+    <span class="c-key">definition:</span> A person following their daily practice.
+    <span class="c-key">scope:</span>
+      <span class="c-key">exclude:</span> [<span class="c-str">"auth/**"</span>]</code></pre>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Field</th><th>Meaning</th></tr>
+      <tr>
+        <td><code>use</code></td>
+        <td>The canonical term. Every Finding names it.</td>
+      </tr>
+      <tr>
+        <td><code>avoid</code></td>
+        <td>The synonyms that fail the gate. Write them in singular: <code>user</code> also catches <code>Users</code> and <code>userId</code>.</td>
+      </tr>
+      <tr>
+        <td><code>reason</code></td>
+        <td>Why the term was chosen. It appears on the PR annotation.</td>
+      </tr>
+      <tr>
+        <td><code>definition</code></td>
+        <td>What the term means. Shown instead of the reason when there is none.</td>
+      </tr>
+      <tr>
+        <td><code>scope</code></td>
+        <td><code>include</code> and <code>exclude</code> globs (<code>**</code> works). At the top, they choose the files this glossary checks; with <code>include</code>, only matching files are checked, and <code>exclude</code> always wins. On a term, they narrow where that term applies.</td>
+      </tr>
+    </table>
+    </div>
+
+    <h3 class="sub">How matching works</h3>
+    <ul class="checks notes">
+      <li><b>Identifiers and prose.</b> <code>camelCase</code>, <code>snake_case</code>, <code>kebab-case</code> and <code>PascalCase</code> names are split into words, and joined forms match too: avoiding <code>signup</code> flags <code>signUp</code> and <code>sign_up</code>. Comments and Markdown are checked as prose.</li>
+      <li><b>Plurals, never stems.</b> Case variants and English plurals (<code>s</code>, <code>es</code>, <code>ies</code>) match. An avoid word is never shortened, so <code>avoid: [news]</code> does not catch <code>new</code>. For other languages, list the plural forms yourself.</li>
+      <li><b>Multi-word terms match identifiers only.</b> <code>avoid: [end user]</code> flags <code>endUser</code> and <code>end_user</code>, but not the two words in a comment. <code>3dl</code> warns when an avoid term has several words.</li>
+      <li><b>Your own terms are safe.</b> With <code>use: vice mark</code> and <code>avoid: [mark]</code>, <code>viceMark</code> and “vice mark” pass, while a bare <code>mark</code> fails.</li>
+      <li><b>Any script.</b> Greek, accented Latin and other scripts match, case-insensitively.</li>
+      <li><b>One glossary per project.</b> A <code>.glossary.yml</code> (or <code>.glossary.yaml</code>) can sit in any folder, and the nearest one above a file owns it, so each project in a monorepo keeps its own language. A symlinked glossary is read, so projects can share one.</li>
+    </ul>
+
+    <h3 class="sub">Suppressions</h3>
+<pre><code>id := profile.user <span class="c-com">// 3dl:allow user -- passport API field, not ours to rename</span></code></pre>
+    <p class="note">
+      The reason after <code>--</code> is required: a bare allow does not suppress anything. Several
+      directives can share a line, each with its own reason, and they work inside <code>/* */</code> and
+      <code>&lt;!-- --&gt;</code> comments too. Suppressed Findings still count in every report, and SARIF
+      carries their reasons.
+    </p>
+
+    <h3 class="sub">What is skipped</h3>
+    <ul class="checks notes">
+      <li>Dependency and build folders: <code>node_modules</code>, <code>vendor</code>, <code>dist</code>, <code>build</code>, <code>target</code>, <code>.venv</code> and the like.</li>
+      <li>Binary files, files over 1 MiB, lockfiles, minified files, source maps and SVGs.</li>
+      <li>Symlinks, which are never followed (a symlinked glossary is the one exception).</li>
+      <li>The contents of string literals, unless you pass <code>--strings</code>.</li>
+      <li>In diff-only mode, every file the change did not touch.</li>
+    </ul>
   </div>
 </section>
 
