@@ -34,8 +34,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # full history so diff-only mode can find the merge base
-      # consider pinning to a release tag or commit SHA
-      - uses: RomanosTrechlis/3d-linter/github-action@master
+      # v1 follows the latest v1.x release; pin @v1.0.0 or a commit SHA to freeze it
+      - uses: RomanosTrechlis/3d-linter/github-action@v1
 `
 
 func initCmd() *cobra.Command {

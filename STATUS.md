@@ -17,7 +17,7 @@
 - `graphify-out/` — generated knowledge graph of the repo (`GRAPH_REPORT.md` is the readable summary)
 
 ## Notes
-- v0 is implemented: glossary loading (multi-glossary, nearest-ancestor), regex token scanner, diff-only gating, reasoned suppressions, text/json/sarif/github output, GitHub Action, and a golden-output determinism test.
+- v1.0.0 is released (the spec's v0 scope): glossary loading (multi-glossary, nearest-ancestor), regex token scanner, diff-only gating, reasoned suppressions, text/json/sarif/github output, GitHub Action, and a golden-output determinism test.
 - Matching hardening (Nov 2026): Unicode-aware tokenizing (Greek and accented terms match, final sigma folded), avoid words are never singularized (`avoid: [news]` no longer matches `new`) with a stderr warning when one ends in "s", and diff mapping handles a last line with no trailing newline and tab-terminated paths. New CLI, engine and report tests plus github/sarif golden outputs.
 - Audit fixes (Dec 2026): diff-only mode works from subfolders, ignores the user's git diff config and only reads changed files; full scans skip Python virtualenvs; ~2.5× faster tokenizing. New `cli/e2e/` suite tests the built binary end to end; it skips itself on GitHub Actions for now.
 - Test hardening (Dec 2026): want-annotation fixtures, edge-case, invariant and fuzz tests, mutation testing (~93%), e2e coverage report, benchmarks with a diff-mode time budget, a GitHub Action checkout simulation, and a local precision baseline on real repos. The new tests found and fixed bugs #23–#28 and #30, and the action now works with a shallow checkout (#20). GitHub Actions workflows are paused for now.

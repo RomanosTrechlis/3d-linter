@@ -5,7 +5,7 @@ Single static Go binary. No network calls, no telemetry, no accounts (N4). Exit 
 ## Install
 
 ```console
-$ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@latest
+$ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
 # or from a checkout:
 $ cd cli && go build -o 3dl ./cmd/3dl
 ```
@@ -69,7 +69,7 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 - Files: binaries (a NUL byte in the first 8,000 bytes, as git decides), files over 1 MiB (exactly 1 MiB is scanned), lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
 - Symlinks, to files or directories, inside or outside the tree, and other non-regular files (FIFOs, devices) — they are never followed or read, in diff-only mode too. The one exception is a symlinked glossary, which is read, so projects can share one
 - Unreadable files (skipped silently, the scan goes on)
-- String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter in v1)
+- String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter, SPEC F8)
 
 ## Determinism (N1)
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 
 	"github.com/spf13/cobra"
 
@@ -17,7 +18,19 @@ import (
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
-var version = "0.1.0-dev" // set via -ldflags "-X main.version=..."
+var version = "" // set via -ldflags "-X main.version=..."; else see buildVersion
+
+// buildVersion prefers -ldflags, then the module version Go stamps on
+// `go install …@v1` (and on builds in a git checkout), else "dev".
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "dev"
+}
 
 // errFindings signals exit code 1 without an error message (the findings are
 // the message).
@@ -27,7 +40,7 @@ func main() {
 	root := &cobra.Command{
 		Use:           "3dl",
 		Short:         "Enforce your domain glossary in code, comments, and docs — deterministically.",
-		Version:       version,
+		Version:       buildVersion(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}

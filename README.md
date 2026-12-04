@@ -26,7 +26,7 @@ Future surfaces (`gitlab/`, `jenkins/`, `pre-commit/`) land as sibling folders w
 ## Quickstart
 
 ```console
-$ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@latest
+$ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
 $ 3dl init            # scaffolds .glossary.yml + a GitHub Actions workflow
 $ 3dl check --diff main
 ```
@@ -37,7 +37,7 @@ This repo gates itself: [.glossary.yml](.glossary.yml) holds the project's own d
 
 ## Status
 
-v0 — every "M" requirement in [docs/SPEC.md](docs/SPEC.md): glossary loading (multiple per repo, nearest ancestor wins), regex token scanner, diff-only gating, reasoned suppressions, `text|json|sarif|github` output, GitHub Action, golden-output determinism test. Home: [github.com/RomanosTrechlis/3d-linter](https://github.com/RomanosTrechlis/3d-linter). The project name itself is still open item 1 — settle it before the Action is published, since marketplace renames are painful.
+**v1.0.0** — every "M" requirement in [docs/SPEC.md](docs/SPEC.md) (the spec's v0 scope): glossary loading (multiple per repo, nearest ancestor wins), regex token scanner, diff-only gating, reasoned suppressions, `text|json|sarif|github` output, GitHub Action, golden-output determinism test. Home: [github.com/RomanosTrechlis/3d-linter](https://github.com/RomanosTrechlis/3d-linter). The project name itself is still open item 1 — settle it before the Action is published, since marketplace renames are painful.
 
 Deliberately **not** built yet, per the spec's priority ladder: Contextive import (F3), tree-sitter declaration awareness (F8), `3dl fix` (F9), pre-commit/GitLab recipes (F12), IDE surface (F13), and everything Advisor (F14–F17).
 

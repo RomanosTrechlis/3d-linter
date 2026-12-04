@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: RomanosTrechlis/3d-linter/github-action@master
+      - uses: RomanosTrechlis/3d-linter/github-action@v1
 ```
 
 And a `.glossary.yml` at the repo root:
@@ -44,7 +44,7 @@ Findings exit the step with code 1, which fails the check — that is the gate.
 
 ## Pinning
 
-`@master` moves with every push to this repository, so any workflow that uses it changes behavior the moment this repo does. Pin what you depend on: a release tag once one exists, or a full commit SHA today:
+`@v1` follows the latest v1.x release, so fixes arrive without a workflow change and nothing breaking lands under it. To freeze the exact code, pin a release (`@v1.0.0`) or a full commit SHA. Avoid `@master`: it moves with every push to this repository.
 
 ```yaml
 - uses: RomanosTrechlis/3d-linter/github-action@<full-commit-sha>
@@ -54,7 +54,7 @@ The action builds the engine with the Go version declared in `cli/go.mod` (not w
 
 ## Publishing note
 
-Marketplace listing requires an `action.yml` at the repo root; when the name (spec open item 1) is settled, add a root-level shim that delegates here, or split this folder into its own repo. Until then, reference the action by path: `RomanosTrechlis/3d-linter/github-action@master`.
+Marketplace listing requires an `action.yml` at the repo root; when the name (spec open item 1) is settled, add a root-level shim that delegates here, or split this folder into its own repo. Until then, reference the action by path: `RomanosTrechlis/3d-linter/github-action@v1`.
 
 ## Other CI systems
 
