@@ -81,7 +81,8 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // With baseMovesOn, the base gets another commit after the merge ref was made
 // (a re-run job, or a push racing the checkout): old.go's avoided term is
 // fixed on the base, so a diff straight against the base tip would wrongly
-// count old.go as added by the PR.
+// count old.go as added by the PR. Branch "unrelated" shares no history
+// with the rest: a base with no merge base at all.
 func prOrigin(t *testing.T, baseMovesOn bool) string {
 	work, origin := t.TempDir(), t.TempDir()
 	writeTree(t, work, map[string]string{
@@ -117,8 +118,14 @@ func prOrigin(t *testing.T, baseMovesOn bool) string {
 	git(t, work, "merge", "-q", "--no-ff", "-m", "Merge pr into release/1.x", "feature/greet")
 	merge := gitOut(t, work, "rev-parse", "HEAD")
 
+	git(t, work, "checkout", "-q", "--orphan", "unrelated")
+	git(t, work, "rm", "-rqf", ".")
+	writeTree(t, work, map[string]string{"orphan.go": "// nothing shared\n"})
+	git(t, work, "add", "-A")
+	git(t, work, "commit", "-qm", "orphan")
+
 	git(t, origin, "init", "-q", "--bare")
-	git(t, work, "push", "-q", origin, "release/1.x", "feature/greet", merge+":refs/pull/1/merge")
+	git(t, work, "push", "-q", origin, "release/1.x", "feature/greet", "unrelated", merge+":refs/pull/1/merge")
 
 	if baseMovesOn {
 		git(t, work, "checkout", "-q", "release/1.x")
@@ -195,17 +202,21 @@ func TestActionGate(t *testing.T) {
 	origins := map[bool]string{false: prOrigin(t, false), true: prOrigin(t, true)}
 
 	const (
-		prLine     = "::error file=pr.go,line=1,"
-		prString   = "::error file=pr.go,line=2,"
-		oldLine    = "::error file=old.go,"
-		laterLine  = "::error file=later.go,"
-		baseBranch = "release/1.x"
+		prLine      = "::error file=pr.go,line=1,"
+		prString    = "::error file=pr.go,line=2,"
+		oldLine     = "::error file=old.go,"
+		laterLine   = "::error file=later.go,"
+		baseBranch  = "release/1.x"
+		noMergeBase = "::warning title=3D-Linter::No merge base with "
+		fetchFailed = "::error title=3D-Linter::git fetch --deepen=1 failed"
 	)
 	cases := []struct {
 		name                string
 		shallow             bool
 		branch              bool // check out the PR branch (push event), not the merge ref
 		baseMovesOn         bool // see prOrigin
+		unshallows          bool // the deepen loop reaches the root of this tiny history
+		prepare             func(t *testing.T, dir string)
 		base, format, extra string
 		code                int
 		out, notOut         []string
@@ -231,6 +242,19 @@ func TestActionGate(t *testing.T) {
 		{name: "multi-word args and format", base: baseBranch, format: "text", extra: "--glossary quiet.yml",
 			out: []string{"No findings."}},
 		{name: "unknown base is an error", shallow: true, base: "release/nope", format: "github", code: 2},
+		// No merge base exists: the loop stops (here because the history is
+		// complete), warns, and falls back to a diff against the base tip,
+		// where every line of the tree counts as added.
+		{name: "unrelated base warns and gates against its tip", shallow: true, unshallows: true, base: "unrelated", format: "github", code: 1,
+			out: []string{noMergeBase, prLine, oldLine, laterLine}},
+		// A deepen fetch that fails (network, auth, a SHA the server won't
+		// serve) must fail the step, not quietly fall back to the base tip.
+		{name: "failed deepen fetch fails the step", shallow: true, base: baseBranch, format: "github", code: 2,
+			prepare: func(t *testing.T, dir string) {
+				git(t, dir, "fetch", "-q", "--no-tags", "--depth=1", "origin", "+refs/heads/release/1.x:refs/remotes/origin/release/1.x")
+				git(t, dir, "remote", "set-url", "origin", "file://"+filepath.ToSlash(filepath.Join(t.TempDir(), "gone")))
+			},
+			out: []string{fetchFailed}, notOut: []string{prLine, noMergeBase}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -238,36 +262,58 @@ func TestActionGate(t *testing.T) {
 			if c.branch {
 				ref = branchRef
 			}
-			dir := checkoutPR(t, origins[c.baseMovesOn], ref, c.shallow)
-			stdout, stderr, code := runIn(t, dir, []string{"RUNNER_TEMP=" + filepath.Dir(bin),
+			origin := origins[c.baseMovesOn]
+			dir := checkoutPR(t, origin, ref, c.shallow)
+			if c.prepare != nil {
+				c.prepare(t, dir)
+			}
+			out, errb, code := runIn(t, dir, []string{"RUNNER_TEMP=" + filepath.Dir(bin),
 				"BASE=" + c.base, "FORMAT=" + c.format, "EXTRA=" + c.extra}, bash, "-c", script)
-			out, errb := bytes.NewBufferString(stdout), bytes.NewBufferString(stderr)
-			// Deepening is bounded: a shallow checkout must stay shallow.
-			if got := gitOut(t, dir, "rev-parse", "--is-shallow-repository"); got != strconv.FormatBool(c.shallow) {
-				t.Errorf("after the gate is-shallow-repository = %s, want %v", got, c.shallow)
+			// Fetching is bounded on both sides: a shallow checkout stays
+			// shallow, and the base branch's history does not come down in full.
+			if c.shallow && !c.unshallows {
+				if got := gitOut(t, dir, "rev-parse", "--is-shallow-repository"); got != "true" {
+					t.Errorf("after the gate is-shallow-repository = %s, want true", got)
+				}
+				// Count commit objects on disk: rev-list would stop at the
+				// shallow boundaries even with the whole history downloaded.
+				if c.base != "" {
+					all := gitOut(t, dir, "cat-file", "--batch-all-objects", "--batch-check=%(objecttype)")
+					got := strings.Count(all+"\n", "commit\n")
+					full := atoi(t, gitOut(t, origin, "rev-list", "--count", baseBranch))
+					if got >= full {
+						t.Errorf("%d commits on disk, the base branch alone has %d: its whole history came down", got, full)
+					}
+				}
+			}
+			if c.unshallows && strings.Contains(out, noMergeBase) && errb != "" {
+				t.Errorf("fallback printed on stderr: %q", errb)
+			}
+			if c.prepare != nil && errb == "" {
+				t.Error("failed fetch: git's error is not in the log")
 			}
 			if code != c.code {
 				t.Errorf("exit code %d, want %d", code, c.code)
 			}
 			for _, s := range c.out {
-				if !strings.Contains(out.String(), s) {
+				if !strings.Contains(out, s) {
 					t.Errorf("stdout lacks %q", s)
 				}
 			}
 			for _, s := range c.notOut {
-				if strings.Contains(out.String(), s) {
+				if strings.Contains(out, s) {
 					t.Errorf("stdout must not contain %q", s)
 				}
 			}
 			if c.format == "github" {
-				for _, l := range strings.Split(out.String(), "\n") {
-					if l != "" && !strings.HasPrefix(l, "::error ") && !strings.HasSuffix(l, " finding(s)") {
+				for _, l := range strings.Split(out, "\n") {
+					if l != "" && !strings.HasPrefix(l, "::error ") && !strings.HasPrefix(l, "::warning ") && !strings.HasSuffix(l, " finding(s)") {
 						t.Errorf("github format printed a non-annotation line: %q", l)
 					}
 				}
 			}
 			if t.Failed() {
-				t.Logf("--- stdout ---\n%s--- stderr ---\n%s", out.String(), errb.String())
+				t.Logf("--- stdout ---\n%s--- stderr ---\n%s", out, errb)
 			}
 		})
 	}
@@ -299,4 +345,13 @@ func TestActionGateFullCloneUnchanged(t *testing.T) {
 			})
 		}
 	}
+}
+
+func atoi(t *testing.T, s string) int {
+	t.Helper()
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

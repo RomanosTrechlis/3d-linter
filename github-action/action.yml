@@ -42,23 +42,32 @@ runs:
         EXTRA: ${{ inputs.args }}
       run: |
         if [ -n "$BASE" ]; then
-          # Make sure the base branch exists locally for merge-base/diff.
-          git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE" 2>/dev/null || true
-          # A shallow checkout (the actions/checkout default) cuts HEAD's history
-          # at HEAD, so there is no merge base and 3dl would diff against the
-          # base tip, counting base commits made after the PR's merge ref as
-          # added by the PR. Deepen HEAD until a merge base exists: one level
-          # reaches the parents of GitHub's merge commit, a branch HEAD may need
-          # more. Bounded, so this never fetches the whole history.
-          if [ "$(git rev-parse --is-shallow-repository)" = true ] &&
-             git rev-parse -q --verify "refs/remotes/origin/$BASE^{commit}" >/dev/null; then
-            head=$(git rev-parse HEAD)
-            for depth in 1 10 100 1000; do
-              git merge-base "origin/$BASE" HEAD >/dev/null 2>&1 && break
-              git fetch -q --no-tags --deepen="$depth" origin "$head" 2>/dev/null || break
-            done
-            git merge-base "origin/$BASE" HEAD >/dev/null 2>&1 ||
-              echo "3dl: no merge base with origin/$BASE in the fetched history; diffing against its tip (use fetch-depth: 0)" >&2
+          base_ref="refs/remotes/origin/$BASE"
+          if [ "$(git rev-parse --is-shallow-repository)" != true ]; then
+            # Full clone: make sure the base branch exists locally for merge-base/diff.
+            git fetch --no-tags origin "+refs/heads/$BASE:$base_ref" 2>/dev/null || true
+          else
+            # Shallow checkout (the actions/checkout default): HEAD's history
+            # stops at HEAD, so there is no merge base and 3dl would diff against
+            # the base tip, counting base commits made after the PR's merge ref
+            # as added by the PR (#20). Fetch the base tip only, then deepen both
+            # sides until they meet. For GitHub's merge commit one level usually
+            # does it (its first parent is the base tip it was made from). Both
+            # sides get at most 1+10+100+1000 levels: never the whole history.
+            git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:$base_ref" 2>/dev/null || true
+            if git rev-parse -q --verify "$base_ref^{commit}" >/dev/null; then
+              head=$(git rev-parse HEAD)
+              for depth in 1 10 100 1000; do
+                git merge-base "$base_ref" HEAD >/dev/null 2>&1 && break
+                [ "$(git rev-parse --is-shallow-repository)" = true ] || break # history complete
+                if ! git fetch -q --no-tags --deepen="$depth" origin "$head" "+refs/heads/$BASE:$base_ref"; then
+                  echo "::error title=3D-Linter::git fetch --deepen=$depth failed (git's error is in the log above), so the PR's merge base with $BASE cannot be found. Gating against the tip of $BASE instead could flag lines the PR never touched."
+                  exit 2
+                fi
+              done
+              git merge-base "$base_ref" HEAD >/dev/null 2>&1 ||
+                echo "::warning title=3D-Linter::No merge base with $BASE within 1,111 commits of either tip. Diffing against the tip of $BASE, which can flag lines the base changed after this branch forked. Use fetch-depth: 0 on actions/checkout to fix."
+            fi
           fi
           "$RUNNER_TEMP/3dl" check --diff "origin/$BASE" --format "$FORMAT" $EXTRA
         else
