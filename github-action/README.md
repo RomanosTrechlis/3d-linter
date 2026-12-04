@@ -12,8 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # full history so diff-only mode can find the merge base
       - uses: RomanosTrechlis/3d-linter/github-action@master
 ```
 
@@ -28,7 +26,11 @@ terms:
 
 `3dl init` writes both files for you. The action builds the CLI inside the runner, so there is no separate binary to fetch or trust.
 
-Use `fetch-depth: 0`. With the default shallow checkout the action falls back to a direct diff against the fetched base branch. That matches the PR's added lines only while the base tip is still the premerged commit's parent: if the base moved on since (a re-run job, or a push racing the checkout), lines the base changed since then are gated as if the PR added them.
+The default shallow checkout (`fetch-depth: 1`) is enough. On a shallow checkout the action fetches only the tip of the base branch, then deepens the history of both the base tip and the checked-out commit together (`git fetch --deepen`: 1 level, then 10, 100 and 1000 more) until they share a merge base, and diffs from that. Neither side's full history is downloaded. On a `pull_request` checkout one level is usually enough: GitHub's premerged commit has the base tip it was made from as its first parent, so a base that moved on since the merge ref was made (a re-run job, or a push racing the checkout) no longer counts the base's later changes as the PR's. More levels are needed only when the base moved on by more than one commit or was force-pushed, and the loop handles that.
+
+If a deepen fetch fails (network, auth, a commit the server won't serve), the step shows git's error, adds an error annotation and exits with code 2 rather than gate the wrong lines.
+
+You only need `fetch-depth: 0` when no merge base turns up within those 1,111 levels of either tip: a branch with more than about 1,100 commits of its own, a base that gained more than about 1,100 commits since the branch forked (for example a push build with `base` set on a long-lived branch), or a base that shares no history with HEAD. The step then adds a warning annotation and falls back to diffing against the base tip, which can gate lines the base changed after the branch forked. With `fetch-depth: 0` the action skips all of this: it fetches the base branch as before and behaves exactly as `3dl check --diff origin/<base>`.
 
 ## Inputs
 

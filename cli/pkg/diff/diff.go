@@ -23,7 +23,9 @@ type LineSet map[string]map[int]bool
 
 // Changed returns the lines added or modified between base and the working
 // tree. It diffs from merge-base(base, HEAD) when one exists — PR semantics —
-// and falls back to base itself (still correct on GitHub's premerged checkout).
+// and falls back to base itself. On GitHub's premerged checkout that fallback
+// is right only while base is still the merge commit's first parent, so the
+// action deepens a shallow checkout until a merge base exists (issue #20).
 func Changed(root, base string) (LineSet, error) {
 	target := base
 	if out, err := git(root, "merge-base", base, "HEAD"); err == nil {
