@@ -1,5 +1,7 @@
 # 3D-Linter
 
+[![GuildMark](https://guildmark.cloud/brand/badges/guildmark.svg)](https://guildmark.cloud)
+
 > Working title — 3D as in Domain-Driven Design; the final name is open item 1 in [docs/SPEC.md](docs/SPEC.md).
 
 **Enforce your agreed domain vocabulary in code, comments, and docs — automatically, at PR time, without ceremony.**
@@ -43,9 +45,28 @@ Deliberately **not** built yet, per the spec's priority ladder: Contextive impor
 
 ```console
 $ cd cli
-$ go test ./...       # includes the golden-output lock (N1)
+$ go test ./...       # includes the golden-output lock (N1) and the e2e suite
+$ go test ./e2e/ -v   # e2e only: builds the real 3dl binary and runs it like a user
+$ rm -rf cover cover.txt && E2E_COVER_DIR=$PWD/cover go test -count=1 ./e2e/ && go tool covdata percent -i cover  # what the e2e suite reaches
+$ go tool covdata textfmt -i cover -o cover.txt && go tool cover -html cover.txt  # line by line
 $ go test ./cmd/... -run TestGolden -update   # regenerate goldens after intended changes
+$ PRECISION=1 go test ./e2e/ -run TestPrecision -v   # local-only: false-positive baseline on real repos
 ```
+
+See [cli/e2e/testdata/precision/README.md](cli/e2e/testdata/precision/README.md) for reviewing those Findings and updating the baseline. Benchmarks with the diff-mode time budget, and long fuzzing sessions, are in [cli/README.md](cli/README.md#speed-n3) (Speed and Fuzzing).
+
+Mutation testing (local only, not run in CI) uses [gremlins](https://github.com/go-gremlins/gremlins):
+
+```console
+$ go install github.com/go-gremlins/gremlins/cmd/gremlins@latest
+$ cd cli
+$ gremlins unleash ./...                                          # each mutant runs only its own package's tests (~1 min)
+$ gremlins unleash --integration --timeout-coefficient 3 ./...   # full suite incl. cli/e2e per mutant (~3 min)
+```
+
+`LIVED` lines are code no test checks. A few are equivalent mutants (the change cannot alter behaviour) and are expected to stay alive.
+
+gremlins runs each mutant in a copy of `cli/` alone, so `e2e/TestActionGate`, which reads `../github-action/`, skips itself there.
 
 ## License
 

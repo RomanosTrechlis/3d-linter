@@ -7,12 +7,15 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
 // LineSet is file (slash-relative to repo root) → changed line numbers.
@@ -20,25 +23,38 @@ type LineSet map[string]map[int]bool
 
 // Changed returns the lines added or modified between base and the working
 // tree. It diffs from merge-base(base, HEAD) when one exists — PR semantics —
-// and falls back to base itself (still correct on GitHub's premerged checkout).
+// and falls back to base itself. On GitHub's premerged checkout that fallback
+// is right only while base is still the merge commit's first parent, so the
+// action deepens a shallow checkout until a merge base exists (issue #20).
 func Changed(root, base string) (LineSet, error) {
 	target := base
 	if out, err := git(root, "merge-base", base, "HEAD"); err == nil {
 		target = strings.TrimSpace(out)
 	}
-	out, err := git(root, "-c", "core.quotepath=false", "diff", "-U0", "--no-color", target)
+	// --relative: paths from root, like the scanner's (root may be a subfolder).
+	// The rest pins the output format against the user's git config
+	// (diff.external, diff.mnemonicPrefix, diff.noprefix).
+	out, err := git(root, "-c", "core.quotepath=false", "diff", "-U0", "--no-color",
+		"--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", target)
 	if err != nil {
 		return nil, fmt.Errorf("git diff against %q failed: %v", base, err)
 	}
 	set := parseUnified(strings.NewReader(out))
 	// Untracked files never show up in `git diff`, but locally they are the
 	// most "introduced by this change" a line can get — count every line.
-	if out, err := git(root, "ls-files", "--others", "--exclude-standard"); err == nil {
-		for f := range strings.SplitSeq(strings.TrimSpace(out), "\n") {
+	// -z: unquoted paths, else a non-ASCII name arrives quoted and is skipped.
+	if out, err := git(root, "ls-files", "-z", "--others", "--exclude-standard"); err == nil {
+		for f := range strings.SplitSeq(out, "\x00") {
 			if f == "" {
 				continue
 			}
-			data, err := os.ReadFile(filepath.Join(root, f))
+			// Only files the scanner would read: a symlink to /dev/zero or a
+			// huge untracked log must not be read just to count its lines.
+			path := filepath.Join(root, f)
+			if info, err := os.Lstat(path); err != nil || !scan.Readable(info) {
+				continue
+			}
+			data, err := os.ReadFile(path)
 			if err != nil {
 				continue
 			}
@@ -76,32 +92,55 @@ var hunkRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
 func parseUnified(r io.Reader) LineSet {
 	set := LineSet{}
 	cur := ""
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for sc.Scan() {
-		line := sc.Text()
-		if strings.HasPrefix(line, "+++ ") {
+	header := false    // inside a file header: an added line "++ x" also starts with "+++ "
+	next, left := 0, 0 // the current hunk's next added line, and how many remain
+	// No line-length cap (unlike bufio.Scanner): a long added line, e.g. a
+	// minified bundle, must not end parsing and drop every later file.
+	br := bufio.NewReader(r)
+	for {
+		line, err := br.ReadString('\n')
+		if line == "" && err != nil {
+			break
+		}
+		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+		if strings.HasPrefix(line, "diff --git ") {
+			header, left = true, 0
+			continue
+		}
+		// Lines are marked from the "+" body lines actually present, not the
+		// header's count alone, so a bogus "+1,2000000000" costs nothing.
+		if left > 0 && strings.HasPrefix(line, "+") {
+			set[cur][next] = true
+			next++
+			left--
+			continue
+		}
+		if header && strings.HasPrefix(line, "+++ ") {
 			cur = newFilePath(line[4:])
 			continue
 		}
 		m := hunkRe.FindStringSubmatch(line)
-		if m == nil || cur == "" {
+		if m == nil {
 			continue
 		}
-		start, _ := strconv.Atoi(m[1])
-		count := 1
-		if m[2] != "" {
-			count, _ = strconv.Atoi(m[2])
+		header, left = false, 0
+		if cur == "" {
+			continue
 		}
-		if count == 0 {
-			continue // pure deletion
+		start, err := strconv.Atoi(m[1])
+		count := 1
+		if m[2] != "" && err == nil {
+			count, err = strconv.Atoi(m[2])
+		}
+		// count 0 is a pure deletion; start 0 with lines, or an overflowing
+		// number, is not something git prints.
+		if err != nil || count == 0 || start < 1 || count > math.MaxInt-start {
+			continue
 		}
 		if set[cur] == nil {
 			set[cur] = map[int]bool{}
 		}
-		for i := 0; i < count; i++ {
-			set[cur][start+i] = true
-		}
+		next, left = start, count
 	}
 	return set
 }

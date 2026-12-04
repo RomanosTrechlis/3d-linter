@@ -81,9 +81,18 @@ func Load(path, dir string) (*Glossary, error) {
 			return nil, fmt.Errorf("%s: terms[%d] is missing `use`", path, i)
 		}
 		for _, w := range t.Avoid {
-			if k := scan.Key(w); strings.HasSuffix(k, "s") && !strings.HasSuffix(k, "ss") {
+			k := scan.Key(w)
+			if k == "" {
+				return nil, fmt.Errorf("%s: terms[%d] (%s) has an empty avoid word", path, i, t.Use)
+			}
+			if strings.HasSuffix(k, "s") && !strings.HasSuffix(k, "ss") {
 				g.Warnings = append(g.Warnings, fmt.Sprintf(
 					"%s: avoid %q ends in \"s\" and matches only that exact form — if it is a plural, list the singular (plurals match automatically)", path, w))
+			}
+			if len(strings.Fields(w)) > 1 {
+				g.Warnings = append(g.Warnings, fmt.Sprintf(
+					"%s: avoid %q has several words — it matches joined identifiers (%s, %s) but not the separate words in prose",
+					path, w, strings.Join(strings.Fields(w), "_"), k))
 			}
 		}
 	}
@@ -108,6 +117,12 @@ func Discover(root string) ([]*Glossary, error) {
 			return nil
 		}
 		if !scan.IsGlossary(d.Name()) {
+			return nil
+		}
+		// Unlike scanned files, a symlinked glossary is followed: a monorepo may
+		// share one glossary. A FIFO or device would block the read, so only a
+		// regular target is loaded; a broken link still fails in Load.
+		if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
 			return nil
 		}
 		rel, err := filepath.Rel(root, filepath.Dir(path))

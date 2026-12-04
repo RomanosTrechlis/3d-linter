@@ -1,0 +1,13 @@
+# A state-management library's own language.
+terms:
+  - use: store
+    avoid: [container]
+    reason: create() returns a store hook
+  - use: selector
+    avoid: [getter]
+  - use: middleware
+    avoid: [enhancer]
+    reason: persist/devtools/immer are middlewares, not Redux enhancers
+  - use: action
+    avoid: [mutation]
+    reason: state changes go through set(); nothing is mutated

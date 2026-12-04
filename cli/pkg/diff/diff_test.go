@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -34,8 +35,15 @@ diff --git "a/sp ace.go" "b/sp ace.go"
 // the ---/+++ header instead. This is the shape real `git diff` emits.
 const tabHeader = "diff --git a/tab space.go b/tab space.go\n--- a/tab space.go\t\n+++ b/tab space.go\t\n@@ -0,0 +1 @@\n+z\n"
 
+// An added line whose text starts with "++ " prints as "+++ …": content, not a
+// new file header. Misreading it used to hide the rest of the file's changes.
+const plusPlusLine = "diff --git a/pp.txt b/pp.txt\n--- a/pp.txt\n+++ b/pp.txt\n@@ -2 +2 @@\n-b\n+++ b/x\n@@ -5,0 +6 @@\n+the user\n"
+
 func TestParseUnified(t *testing.T) {
-	set := parseUnified(strings.NewReader(sample + tabHeader))
+	set := parseUnified(strings.NewReader(sample + tabHeader + plusPlusLine))
+	if !set["pp.txt"][2] || !set["pp.txt"][6] || set["x"] != nil {
+		t.Errorf(`an added "++ " line was read as a file header: %v`, set)
+	}
 	for _, ln := range []int{12, 13, 14, 25} {
 		if !set["foo.go"][ln] {
 			t.Errorf("foo.go line %d missing: %v", ln, set["foo.go"])
@@ -71,25 +79,31 @@ func TestChangedWithRealGit(t *testing.T) {
 	}
 	write := func(name, body string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	g("init", "-q")
 	write("has space.go", "a\n")
 	write("plain.go", "a\n")
+	write("sub/s.go", "a\n")
 	g("add", "-A")
 	g("commit", "-qm", "base")
 
 	write("has space.go", "a\nb\n") // modified tracked file, spaced path
 	write("plain.go", "a\nb\n")     // modified tracked file, plain path
 	write("new file.go", "x\ny\n")  // untracked, spaced path
+	write("sub/s.go", "a\nb\n")     // modified, in a subfolder
 
 	got, err := Changed(dir, "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for file, lines := range map[string][]int{"has space.go": {2}, "plain.go": {2}, "new file.go": {1, 2}} {
+	for file, lines := range map[string][]int{"has space.go": {2}, "plain.go": {2}, "new file.go": {1, 2}, "sub/s.go": {2}} {
 		for _, ln := range lines {
 			if !got[file][ln] {
 				t.Errorf("%s line %d not reported changed: %v", file, ln, got)
@@ -101,6 +115,32 @@ func TestChangedWithRealGit(t *testing.T) {
 	}
 	if got["new file.go"][3] {
 		t.Errorf("untracked 2-line file reports a phantom line 3: %v", got["new file.go"])
+	}
+
+	// Scanning a subfolder: paths must be relative to it, like the scanner's,
+	// or diff-only mode silently matches nothing.
+	sub, err := Changed(filepath.Join(dir, "sub"), "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sub) != 1 || !sub["s.go"][2] {
+		t.Errorf("subfolder root: want {s.go: 2}, got %v", sub)
+	}
+
+	// The user's git config must not change what gets parsed.
+	t.Setenv("GIT_CONFIG_COUNT", "3")
+	t.Setenv("GIT_CONFIG_KEY_0", "diff.external")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
+	t.Setenv("GIT_CONFIG_KEY_1", "diff.mnemonicPrefix")
+	t.Setenv("GIT_CONFIG_VALUE_1", "true")
+	t.Setenv("GIT_CONFIG_KEY_2", "diff.noprefix")
+	t.Setenv("GIT_CONFIG_VALUE_2", "true")
+	cfg, err := Changed(dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(cfg, got) {
+		t.Errorf("git config changed the result:\n got %v\nwant %v", cfg, got)
 	}
 }
 

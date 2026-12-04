@@ -48,7 +48,8 @@ type Allow struct {
 
 // Options controls extraction.
 type Options struct {
-	Strings bool // scan string literal contents too (opt-in per F4)
+	Strings bool                  // scan string literal contents too (opt-in per F4)
+	Only    func(rel string) bool // when set, scan only the slash paths it accepts (diff-only mode)
 }
 
 var skipDirs = map[string]bool{
@@ -56,6 +57,7 @@ var skipDirs = map[string]bool{
 	"node_modules": true, "vendor": true, "testdata": true,
 	"dist": true, "build": true, "target": true, "__pycache__": true,
 	".svelte-kit": true, ".next": true, ".nuxt": true, // framework build output
+	".venv": true, "venv": true, ".tox": true, // Python environments: third-party code
 }
 
 // SkipDir reports whether a directory name is never scanned (also used by
@@ -84,6 +86,15 @@ var proseExts = map[string]bool{
 
 const maxFileSize = 1 << 20 // 1 MiB — bigger files are generated, not written
 
+// Readable reports whether a file with this Lstat info is ever read: regular
+// files up to the size limit. Symlinks are not followed (like symlinked
+// directories): a link can escape the root, scan a file twice, or point at a
+// device or FIFO that never stops reading. Diff-only mode uses it too, so both
+// read the same files.
+func Readable(info os.FileInfo) bool {
+	return info.Mode().IsRegular() && info.Size() <= maxFileSize
+}
+
 // IsGlossary reports whether name is a glossary file. Glossary files are
 // never scanned: they list the avoided words by definition.
 func IsGlossary(name string) bool {
@@ -111,8 +122,16 @@ func Walk(root string, opt Options) (*Model, error) {
 			IsGlossary(name) || strings.Contains(name, ".min.") {
 			return nil
 		}
-		info, err := d.Info()
-		if err != nil || info.Size() > maxFileSize {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if opt.Only != nil && !opt.Only(rel) {
+			return nil
+		}
+		info, err := d.Info() // Lstat: a symlink reports as a symlink
+		if err != nil || !Readable(info) {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -122,11 +141,7 @@ func Walk(root string, opt Options) (*Model, error) {
 		if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
 			return nil // binary
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		f := scanFile(filepath.ToSlash(rel), data, opt)
+		f := scanFile(rel, data, opt)
 		if len(f.Tokens) > 0 || len(f.Allows) > 0 {
 			m.Files = append(m.Files, f)
 		}
@@ -139,7 +154,10 @@ var (
 	// Letters/marks/digits in any script: a Greek or accented glossary term must
 	// be matchable, and a missed term is a silent false negative.
 	rawTokenRe = regexp.MustCompile(`\p{L}[\p{L}\p{M}\p{N}]*(?:[-_][\p{L}\p{M}\p{N}]+)*`)
-	allowRe    = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--\s*(.+))?`)
+	// The reason may not start with "-" or ">": in `<!-- 3dl:allow x -->` and
+	// `--->` the dashes belong to the comment closer, and "->" is not a reason.
+	allowRe   = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--+([^->].*))?`)
+	allowAtRe = regexp.MustCompile(`(?i)3dl:allow`)
 )
 
 func scanFile(rel string, data []byte, opt Options) File {
@@ -151,13 +169,31 @@ func scanFile(rel string, data []byte, opt Options) File {
 
 		// Suppression directives are recorded, then masked so their own text
 		// (the allowed word, the reason) is not tokenized.
-		for _, m := range allowRe.FindAllStringSubmatchIndex(line, -1) {
-			a := Allow{Word: line[m[2]:m[3]], Line: ln}
-			if m[4] >= 0 {
-				a.Reason = cleanReason(line[m[4]:m[5]])
+		// Each directive is matched only up to the next one, so a greedy reason
+		// cannot swallow a second directive on the same line. Masking goes
+		// through one byte copy: rebuilding the line per directive was quadratic.
+		if starts := allowAtRe.FindAllStringIndex(line, -1); starts != nil {
+			b := []byte(line)
+			for j, s := range starts {
+				end := len(line)
+				if j+1 < len(starts) {
+					end = starts[j+1][0]
+				}
+				seg := line[s[0]:end]
+				m := allowRe.FindStringSubmatchIndex(seg)
+				if m == nil {
+					continue
+				}
+				a := Allow{Word: seg[m[2]:m[3]], Line: ln}
+				if m[4] >= 0 {
+					a.Reason = cleanReason(seg[m[4]:m[5]], j+1 < len(starts))
+				}
+				f.Allows = append(f.Allows, a)
+				for k := s[0]; k < s[0]+m[1]; k++ {
+					b[k] = ' '
+				}
 			}
-			f.Allows = append(f.Allows, a)
-			line = line[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + line[m[1]:]
+			line = string(b)
 		}
 
 		if !prose && !opt.Strings {
@@ -169,8 +205,20 @@ func scanFile(rel string, data []byte, opt Options) File {
 }
 
 // cleanReason trims comment closers so `/* 3dl:allow x -- why */` keeps "why".
-func cleanReason(s string) string {
+// When another directive follows on the line, the reason also ends in that
+// directive's comment opener (`-- why */ /* 3dl:allow y`); only then is it
+// trimmed, so a lone reason ending in "//" or "#" keeps it.
+func cleanReason(s string, followed bool) string {
 	s = strings.TrimSpace(s)
+	if followed {
+		// One opener only: "ported from C# //" must keep its "#".
+		for _, suf := range []string{"/*", "<!--", "{#", "//", "#", "--"} {
+			if strings.HasSuffix(s, suf) {
+				s = strings.TrimSpace(strings.TrimSuffix(s, suf))
+				break
+			}
+		}
+	}
 	for _, suf := range []string{"*/", "-->", "#}"} {
 		s = strings.TrimSpace(strings.TrimSuffix(s, suf))
 	}
@@ -241,8 +289,12 @@ func tokenize(line string, ln int) []Token {
 // "ΧΡΉΣΤΗΣ" and "χρήστης" would never meet.
 func Key(s string) string {
 	s = strings.ToLower(s)
-	return strings.NewReplacer("-", "", "_", "", " ", "", "ς", "σ").Replace(s)
+	return keyReplacer.Replace(s)
 }
+
+// Built once: Key runs for every token, and building a Replacer per call
+// dominated scan time.
+var keyReplacer = strings.NewReplacer("-", "", "_", "", " ", "", "ς", "σ")
 
 type span struct{ start, end int }
 

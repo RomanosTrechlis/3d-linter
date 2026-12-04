@@ -23,7 +23,7 @@ Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE
 
 ## The glossary
 
-`.glossary.yml`, discovered anywhere in the tree. In a monorepo, the **nearest ancestor** glossary owns a file — each project can keep its own language.
+`.glossary.yml` (or `.glossary.yaml`), discovered anywhere in the tree. In a monorepo, the **nearest ancestor** glossary owns a file — each project can keep its own language.
 
 ```yaml
 scope:                      # optional, relative to this glossary's folder
@@ -44,7 +44,9 @@ Words inside one of your own canonical `use` terms are never flagged: with `use:
 
 **Write avoid words in singular.** `user` also matches `users`, but an avoid word is never reduced: `avoid: [news]` matches `news` only, not the unrelated `new`. When an avoid word ends in `s`, `3dl` prints a warning on stderr (your report on stdout is unaffected). Plural expansion is English-only (`s`/`es`/`ies`); for other languages list the plural forms you want.
 
-Matching is Unicode-aware, so Greek, accented Latin and other scripts work, and case-folding handles the final sigma (`χρήστης` ≙ `ΧΡΉΣΤΗΣ`). Reported columns are byte offsets.
+**Multi-word avoid terms match identifiers only.** `avoid: [end user]` flags `endUser` and `end_user`, but not the two separate words "end user" in a comment or doc; `3dl` warns on stderr when an avoid term has several words. An empty avoid word is a glossary error.
+
+Matching is Unicode-aware, so Greek, accented Latin and other scripts work, and case-folding handles the final sigma (`χρήστης` ≙ `ΧΡΉΣΤΗΣ`). Reported columns are byte offsets: a UTF-8 BOM counts as 3 bytes on line 1, and a CRLF line ending never shifts a column.
 
 > That HTML comment above is a live suppression — this repo gates itself with its own glossary.
 
@@ -56,17 +58,45 @@ Inline, and the reason is mandatory — a bare allow does not suppress:
 id := profile.user // 3dl:allow user -- passport API field, not ours to rename
 ```
 
+Several directives may share a line (`3dl:allow user -- why 3dl:allow client -- why`); each needs its own reason, and they also work inside `/* */` and `<!-- -->`.
+
 Suppressed Findings stay visible: they are counted in every report and carried in SARIF with their justification.
 
 ## What is deliberately skipped
 
-- Directories: `.git`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`
-- Files: binaries, files > 1 MiB, lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
+- Directories: `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`, `.svelte-kit`, `.next`, `.nuxt`, `.venv`, `venv`, `.tox`
+- In diff-only mode, every file the change did not touch (only changed files are read)
+- Files: binaries (a NUL byte in the first 8,000 bytes, as git decides), files over 1 MiB (exactly 1 MiB is scanned), lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
+- Symlinks, to files or directories, inside or outside the tree, and other non-regular files (FIFOs, devices) — they are never followed or read, in diff-only mode too. The one exception is a symlinked glossary, which is read, so projects can share one
+- Unreadable files (skipped silently, the scan goes on)
 - String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter in v1)
 
 ## Determinism (N1)
 
 Same repo state + same glossary + same base ref → byte-identical output, on any OS, offline. Locked by the golden test in `cmd/3dl/golden_test.go`; regenerate with `go test ./cmd/... -run TestGolden -update` after intended changes.
+
+## Speed (N3)
+
+`e2e/budget_test.go` holds diff-only mode to under 1 s, and under a tenth of a full check, on a generated 5,000-file repo with one changed file (local only, like the rest of `e2e`; `-short` skips it). Benchmarks cover scanning (`pkg/scan`) and matching (`pkg/rules/vocab`) on generated input:
+
+```console
+$ cd cli
+$ go test -run '^$' -bench . -benchmem -count 10 ./pkg/... > old.txt   # on the base branch
+$ go test -run '^$' -bench . -benchmem -count 10 ./pkg/... > new.txt   # with your change
+$ go run golang.org/x/perf/cmd/benchstat@latest old.txt new.txt
+```
+
+## Fuzzing
+
+The diff parser, scanner and glossary loader have Go fuzz targets. Their seeds run in every `go test`; a long session stays local, one target at a time:
+
+```console
+$ go test ./pkg/diff -run '^$' -fuzz FuzzParseUnified -fuzztime 60s
+$ go test ./pkg/scan -run '^$' -fuzz FuzzScanFile -fuzztime 60s
+$ go test ./pkg/rules/vocab -run '^$' -fuzz FuzzLoad -fuzztime 60s
+```
+
+A failure is saved under that package's `testdata/fuzz/` and then replays as a regular test: fix it and commit the file. Brief `0 execs/sec` lines are normal while the fuzzer minimizes a new input; `-fuzzminimizetime 1x` turns that off, to rule out a slow input.
 
 ## Architecture
 

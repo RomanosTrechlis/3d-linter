@@ -1,6 +1,8 @@
 package scan
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -91,6 +93,34 @@ func TestSuppressions(t *testing.T) {
 	// the directive text itself must not be tokenized
 	if keysOf(f.Tokens)["user"] {
 		t.Error("directive word leaked into tokens")
+	}
+	// The dashes of an HTML comment closer are not a reason separator.
+	for _, c := range []struct{ line, word, reason string }{
+		{"<!-- 3dl:allow customer -->", "customer", ""},
+		{"<!-- 3dl:allow customer --->", "customer", ""},
+		{"<!-- 3dl:allow user -- why -->", "user", "why"},
+	} {
+		f := scanFile("x.md", []byte(c.line), Options{})
+		if len(f.Allows) != 1 || f.Allows[0].Word != c.word || f.Allows[0].Reason != c.reason {
+			t.Errorf("%s: allows = %+v, want word %q reason %q", c.line, f.Allows, c.word, c.reason)
+		}
+	}
+}
+
+// Diff-only mode passes Only so unchanged files are never read (N3).
+func TestWalkOnly(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"keep.go", "skip.go"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("// user\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, err := Walk(dir, Options{Only: func(rel string) bool { return rel == "keep.go" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Files) != 1 || m.Files[0].Path != "keep.go" {
+		t.Errorf("Only must limit the scan to the paths it accepts: %+v", m.Files)
 	}
 }
 
