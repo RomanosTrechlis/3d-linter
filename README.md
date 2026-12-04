@@ -53,7 +53,7 @@ $ go test ./cmd/... -run TestGolden -update   # regenerate goldens after intende
 $ PRECISION=1 go test ./e2e/ -run TestPrecision -v   # local-only: false-positive baseline on real repos
 ```
 
-See [cli/e2e/testdata/precision/README.md](cli/e2e/testdata/precision/README.md) for reviewing those Findings and updating the baseline.
+See [cli/e2e/testdata/precision/README.md](cli/e2e/testdata/precision/README.md) for reviewing those Findings and updating the baseline. Benchmarks with the diff-mode time budget, and long fuzzing sessions, are in [cli/README.md](cli/README.md#speed-n3) (Speed and Fuzzing).
 
 Mutation testing (local only, not run in CI) uses [gremlins](https://github.com/go-gremlins/gremlins):
 
