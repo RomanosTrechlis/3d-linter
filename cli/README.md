@@ -16,10 +16,31 @@ $ cd cli && go build -o 3dl ./cmd/3dl
 |---|---|---|
 | `3dl check [path]` | Scan and gate the whole tree | 1 on Findings |
 | `3dl check --diff BASE` | **Diff-only mode** — gate only lines added/modified since `BASE` (uses the merge base when one exists; untracked files count whole) | 1 on Findings |
+| `3dl check --staged` | Gate only lines the next commit adds/modifies — for pre-commit hooks; untracked files and unstaged-only edits are ignored | 1 on Findings |
 | `3dl audit [path]` | Full-repo scan, advisory — always exits 0 (`--gate` to enforce) | 0 |
 | `3dl init [path]` | Scaffold a starter `.glossary.yml` + GitHub Actions workflow | — |
 
 Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE` (skip discovery, use one file) · `--strings` (also scan string literal contents — off by default).
+
+## As a pre-commit hook
+
+With [pre-commit](https://pre-commit.com), add a local hook to `.pre-commit-config.yaml`. pre-commit builds `3dl` itself (and fetches Go if it is not installed), once, then reuses it; bump the version to update:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: 3dl
+        name: 3dl vocabulary gate
+        language: golang
+        additional_dependencies: [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.1.0]
+        entry: 3dl check --staged
+        pass_filenames: false
+```
+
+`--staged` needs v1.1.0 or later. pre-commit stashes unstaged edits before the hook runs, so exactly the staged lines are gated. Called from a plain `.git/hooks/pre-commit` (or another hook manager that does not stash), the unstaged lines of a file you are committing are checked too.
+
+There is no remote `repo:` entry for this repository: pre-commit builds a Go hook with `go install ./...` at the repository root, and the module lives in `cli/`.
 
 ## The glossary
 

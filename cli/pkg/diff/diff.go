@@ -31,15 +31,10 @@ func Changed(root, base string) (LineSet, error) {
 	if out, err := git(root, "merge-base", base, "HEAD"); err == nil {
 		target = strings.TrimSpace(out)
 	}
-	// --relative: paths from root, like the scanner's (root may be a subfolder).
-	// The rest pins the output format against the user's git config
-	// (diff.external, diff.mnemonicPrefix, diff.noprefix).
-	out, err := git(root, "-c", "core.quotepath=false", "diff", "-U0", "--no-color",
-		"--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", target)
+	set, err := diffTo(root, target)
 	if err != nil {
 		return nil, fmt.Errorf("git diff against %q failed: %v", base, err)
 	}
-	set := parseUnified(strings.NewReader(out))
 	// Untracked files never show up in `git diff`, but locally they are the
 	// most "introduced by this change" a line can get — count every line.
 	// -z: unquoted paths, else a non-ASCII name arrives quoted and is skipped.
@@ -70,6 +65,53 @@ func Changed(root, base string) (LineSet, error) {
 		}
 	}
 	return set, nil
+}
+
+// Staged returns the lines the next commit adds or modifies, for pre-commit
+// hooks: the working tree against HEAD, kept to files with staged changes, so
+// untracked files and unstaged-only edits never block a commit. Line numbers
+// are the working tree's, which the scanner reads; pre-commit stashes unstaged
+// edits before hooks run, so there they are exactly the staged content.
+func Staged(root string) (LineSet, error) {
+	// git sets GIT_INDEX_FILE for hooks (e.g. `git commit -a`); inherited here.
+	names, err := git(root, "diff", "--cached", "--name-only", "-z", "--relative")
+	if err != nil {
+		return nil, fmt.Errorf("git diff --cached failed: %v", err)
+	}
+	target := "HEAD"
+	if _, err := git(root, "rev-parse", "-q", "--verify", "HEAD"); err != nil {
+		// The first commit: diff against the empty tree, whose hash depends
+		// on the repository's hash algorithm (stdin is empty).
+		out, err := git(root, "hash-object", "-t", "tree", "--stdin")
+		if err != nil {
+			return nil, fmt.Errorf("no HEAD and no empty tree: %v", err)
+		}
+		target = strings.TrimSpace(out)
+	}
+	all, err := diffTo(root, target)
+	if err != nil {
+		return nil, fmt.Errorf("git diff against HEAD failed: %v", err)
+	}
+	set := LineSet{}
+	for f := range strings.SplitSeq(names, "\x00") {
+		if lines, ok := all[f]; ok {
+			set[f] = lines
+		}
+	}
+	return set, nil
+}
+
+// diffTo maps the lines added or modified in the working tree since target.
+func diffTo(root, target string) (LineSet, error) {
+	// --relative: paths from root, like the scanner's (root may be a subfolder).
+	// The rest pins the output format against the user's git config
+	// (diff.external, diff.mnemonicPrefix, diff.noprefix).
+	out, err := git(root, "-c", "core.quotepath=false", "diff", "-U0", "--no-color",
+		"--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", target)
+	if err != nil {
+		return nil, err
+	}
+	return parseUnified(strings.NewReader(out)), nil
 }
 
 func git(root string, args ...string) (string, error) {

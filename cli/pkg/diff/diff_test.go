@@ -66,28 +66,7 @@ func TestParseUnified(t *testing.T) {
 // TestChangedWithRealGit runs the actual git binary — the format assumptions
 // in parseUnified are only as good as what git really prints.
 func TestChangedWithRealGit(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
-	}
-	dir := t.TempDir()
-	g := func(args ...string) {
-		t.Helper()
-		full := append([]string{"-C", dir, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "core.autocrlf=false"}, args...)
-		if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	write := func(name, body string) {
-		t.Helper()
-		p := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	g("init", "-q")
+	dir, g, write := gitRepo(t)
 	write("has space.go", "a\n")
 	write("plain.go", "a\n")
 	write("sub/s.go", "a\n")
@@ -154,5 +133,77 @@ func TestChangedBadBase(t *testing.T) {
 	}
 	if _, err := Changed(dir, "no-such-ref"); err == nil {
 		t.Error("an unresolvable base must be an error (fail closed), not an empty change set")
+	}
+}
+
+// gitRepo makes an empty repository and returns helpers to run git in it and
+// to write files into it.
+func gitRepo(t *testing.T) (dir string, g func(...string), write func(name, body string)) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir = t.TempDir()
+	g = func(args ...string) {
+		t.Helper()
+		full := append([]string{"-C", dir, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "core.autocrlf=false"}, args...)
+		if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write = func(name, body string) {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g("init", "-q")
+	return dir, g, write
+}
+
+// TestStagedWithRealGit: a pre-commit hook gates what the commit adds, never
+// an untracked file or an edit that is not staged.
+func TestStagedWithRealGit(t *testing.T) {
+	dir, g, write := gitRepo(t)
+	staged := func(root string) LineSet {
+		t.Helper()
+		set, err := Staged(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return set
+	}
+
+	// The first commit has no HEAD to diff against.
+	write("first.go", "a\nb\n")
+	write("wip.go", "x\n") // untracked, not part of the commit
+	g("add", "first.go")
+	if got, want := staged(dir), (LineSet{"first.go": {1: true, 2: true}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("first commit: got %v, want %v", got, want)
+	}
+	write("sub/s.go", "a\n")
+	write("unstaged.go", "a\n")
+	g("add", "first.go", "sub/s.go", "unstaged.go")
+	g("commit", "-qm", "base")
+
+	if got := staged(dir); got == nil || len(got) != 0 {
+		t.Errorf("nothing staged: want an empty, non-nil set (gate nothing), got %#v", got)
+	}
+
+	write("first.go", "a\nb\nc\n") // staged edit: line 3
+	write("new.go", "n\nm\n")      // staged new file
+	write("sub/s.go", "a\nb\n")    // staged edit in a subfolder
+	g("add", "first.go", "new.go", "sub/s.go")
+	write("unstaged.go", "a\nb\n") // edited, never staged
+	want := LineSet{"first.go": {3: true}, "new.go": {1: true, 2: true}, "sub/s.go": {2: true}}
+	if got := staged(dir); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got, want := staged(filepath.Join(dir, "sub")), (LineSet{"s.go": {2: true}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("subfolder root: got %v, want %v", got, want)
 	}
 }

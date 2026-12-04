@@ -21,7 +21,7 @@ One product, one engine, many surfaces — each surface is a top-level folder wr
 | [`website/`](website/) | Static site explaining the tool (no build step — deploy the folder as-is) |
 | [`docs/`](docs/) | [The product spec](docs/SPEC.md) — the behavioral contract the code implements |
 
-Future surfaces (`gitlab/`, `jenkins/`, `pre-commit/`) land as sibling folders wrapping the same binary — SARIF/JSON output already covers most of what they need.
+Future surfaces (`gitlab/`, `jenkins/`) land as sibling folders wrapping the same binary — SARIF/JSON output already covers most of what they need. pre-commit needs no folder: a local hook runs `3dl check --staged` ([recipe](cli/README.md#as-a-pre-commit-hook)).
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ This repo gates itself: [.glossary.yml](.glossary.yml) holds the project's own d
 
 **v1.0.0** — every "M" requirement in [docs/SPEC.md](docs/SPEC.md) (the spec's v0 scope): glossary loading (multiple per repo, nearest ancestor wins), regex token scanner, diff-only gating, reasoned suppressions, `text|json|sarif|github` output, GitHub Action, golden-output determinism test. Home: [github.com/RomanosTrechlis/3d-linter](https://github.com/RomanosTrechlis/3d-linter). The project name itself is still open item 1 — settle it before the Action is published, since marketplace renames are painful.
 
-Deliberately **not** built yet, per the spec's priority ladder: Contextive import (F3), tree-sitter declaration awareness (F8), `3dl fix` (F9), pre-commit/GitLab recipes (F12), IDE surface (F13), and everything Advisor (F14–F17).
+Deliberately **not** built yet, per the spec's priority ladder: Contextive import (F3), tree-sitter declaration awareness (F8), `3dl fix` (F9), the GitLab recipe (F12), IDE surface (F13), and everything Advisor (F14–F17).
 
 ## Development
 

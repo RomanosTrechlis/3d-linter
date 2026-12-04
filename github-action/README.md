@@ -58,4 +58,4 @@ Marketplace listing requires an `action.yml` at the repo root; when the name (sp
 
 ## Other CI systems
 
-GitLab CI, Jenkins, and pre-commit surfaces are planned as sibling folders. The same binary already serves them today: run `3dl check --diff "$BASE" --format sarif` in any runner and feed the SARIF wherever your platform wants it.
+GitLab CI and Jenkins surfaces are planned as sibling folders; pre-commit already works through a local hook ([recipe](../cli/README.md#as-a-pre-commit-hook)). The same binary already serves them today: run `3dl check --diff "$BASE" --format sarif` in any runner and feed the SARIF wherever your platform wants it.

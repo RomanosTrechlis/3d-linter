@@ -313,13 +313,27 @@ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
       and <code>args</code> (extra flags, such as <code>--strings</code>). <code>@v1</code> follows the latest
       v1.x release; pin <code>@v1.0.0</code> or a commit SHA to freeze it.
     </p>
+    <p style="margin-top:26px; color: var(--muted);">Or gate every commit with <a href="https://pre-commit.com">pre-commit</a>, in <code>.pre-commit-config.yaml</code>:</p>
+<pre><code><span class="c-key">repos:</span>
+  - <span class="c-key">repo:</span> local
+    <span class="c-key">hooks:</span>
+      - <span class="c-key">id:</span> 3dl
+        <span class="c-key">name:</span> 3dl vocabulary gate
+        <span class="c-key">language:</span> golang
+        <span class="c-key">additional_dependencies:</span> [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.1.0]
+        <span class="c-key">entry:</span> 3dl check --staged
+        <span class="c-key">pass_filenames:</span> false</code></pre>
+    <p class="note">
+      pre-commit builds <code>3dl</code> once and reuses it, fetching Go if you don't have it. Only the
+      lines being committed are gated: untracked files and unstaged edits never block a commit.
+    </p>
 
     <div class="surfaces">
       <div class="surface"><div class="name">Go CLI</div><div class="when now">available</div></div>
       <div class="surface"><div class="name">GitHub Action</div><div class="when now">available</div></div>
       <div class="surface"><div class="name">GitLab CI</div><div class="when soon">planned</div></div>
       <div class="surface"><div class="name">Jenkins</div><div class="when soon">planned</div></div>
-      <div class="surface"><div class="name">pre-commit</div><div class="when soon">planned</div></div>
+      <div class="surface"><div class="name">pre-commit</div><div class="when now">available</div></div>
     </div>
     <p class="note">
       No wrapper for your CI yet? The binary already runs there:
@@ -345,6 +359,10 @@ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
       <tr>
         <td><code>3dl check --diff BASE</code></td>
         <td>Gates only the lines added or changed since <code>BASE</code>, counted from the merge base. Untracked files count whole. This is what CI runs.</td>
+      </tr>
+      <tr>
+        <td><code>3dl check --staged</code></td>
+        <td>Gates only the lines the next commit adds or changes, for pre-commit hooks. Untracked files and unstaged edits are ignored.</td>
       </tr>
       <tr>
         <td><code>3dl check [path]</code></td>

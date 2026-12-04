@@ -57,6 +57,7 @@ func main() {
 type runOpts struct {
 	glossary string // explicit glossary path (F1 "path configurable"); empty = discover
 	base     string // diff base ref; empty = full scan
+	staged   bool   // gate only what the next commit adds (pre-commit hooks)
 	strings  bool   // scan string literals (F4 opt-in)
 }
 
@@ -90,10 +91,16 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	}
 	opt := scan.Options{Strings: o.strings}
 	var changed diff.LineSet
-	if o.base != "" {
-		if changed, err = diff.Changed(abs, o.base); err != nil {
-			return engine.Result{}, err
-		}
+	switch {
+	case o.staged:
+		changed, err = diff.Staged(abs)
+	case o.base != "":
+		changed, err = diff.Changed(abs, o.base)
+	}
+	if err != nil {
+		return engine.Result{}, err
+	}
+	if changed != nil {
 		// N3: a PR touching 3 files reads 3 files, not the whole repo.
 		opt.Only = func(rel string) bool { return changed[rel] != nil }
 	}
@@ -112,7 +119,9 @@ func checkCmd() *cobra.Command {
 		Short: "Gate: scan and exit 1 if Findings exist (use --diff for diff-only mode)",
 		Long: "Scans the tree and exits 1 when Findings exist.\n" +
 			"With --diff BASE, only lines added or modified since BASE are gated\n" +
-			"(diff-only mode — the default posture for CI).",
+			"(diff-only mode — the default posture for CI).\n" +
+			"With --staged, only lines the next commit adds or modifies are gated\n" +
+			"(for pre-commit hooks; untracked and unstaged-only files are ignored).",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			res, err := run(pathArg(args), o)
@@ -130,6 +139,8 @@ func checkCmd() *cobra.Command {
 	}
 	addCommonFlags(c, &o, &format)
 	c.Flags().StringVar(&o.base, "diff", "", "git base ref: gate only lines added/modified since this ref")
+	c.Flags().BoolVar(&o.staged, "staged", false, "gate only lines the next commit adds/modifies (pre-commit hooks)")
+	c.MarkFlagsMutuallyExclusive("diff", "staged")
 	return c
 }
 
