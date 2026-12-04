@@ -1,5 +1,7 @@
 # 3D-Linter
 
+[![GuildMark](https://guildmark.cloud/brand/badges/guildmark.svg)](https://guildmark.cloud)
+
 > Working title — 3D as in Domain-Driven Design; the final name is open item 1 in [docs/SPEC.md](docs/SPEC.md).
 
 **Enforce your agreed domain vocabulary in code, comments, and docs — automatically, at PR time, without ceremony.**
