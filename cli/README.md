@@ -86,6 +86,18 @@ $ go test -run '^$' -bench . -benchmem -count 10 ./pkg/... > new.txt   # with yo
 $ go run golang.org/x/perf/cmd/benchstat@latest old.txt new.txt
 ```
 
+## Fuzzing
+
+The diff parser, scanner and glossary loader have Go fuzz targets. Their seeds run in every `go test`; a long session stays local, one target at a time:
+
+```console
+$ go test ./pkg/diff -run '^$' -fuzz FuzzParseUnified -fuzztime 60s
+$ go test ./pkg/scan -run '^$' -fuzz FuzzScanFile -fuzztime 60s
+$ go test ./pkg/rules/vocab -run '^$' -fuzz FuzzLoad -fuzztime 60s
+```
+
+A failure is saved under that package's `testdata/fuzz/` and then replays as a regular test: fix it and commit the file. Brief `0 execs/sec` lines are normal while the fuzzer minimizes a new input; `-fuzzminimizetime 1x` turns that off, to rule out a slow input.
+
 ## Architecture
 
 ```

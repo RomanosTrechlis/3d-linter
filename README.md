@@ -53,6 +53,19 @@ $ PRECISION=1 go test ./e2e/ -run TestPrecision -v   # local-only: false-positiv
 
 See [cli/e2e/testdata/precision/README.md](cli/e2e/testdata/precision/README.md) for reviewing those Findings and updating the baseline.
 
+Mutation testing (local only, not run in CI) uses [gremlins](https://github.com/go-gremlins/gremlins):
+
+```console
+$ go install github.com/go-gremlins/gremlins/cmd/gremlins@latest
+$ cd cli
+$ gremlins unleash ./...                                          # each mutant runs only its own package's tests (~1 min)
+$ gremlins unleash --integration --timeout-coefficient 3 ./...   # full suite incl. cli/e2e per mutant (~3 min)
+```
+
+`LIVED` lines are code no test checks. A few are equivalent mutants (the change cannot alter behaviour) and are expected to stay alive.
+
+gremlins runs each mutant in a copy of `cli/` alone, so `e2e/TestActionGate`, which reads `../github-action/`, skips itself there.
+
 ## License
 
 [Apache-2.0](LICENSE). The deterministic Gate — everything in this repo — is free forever.

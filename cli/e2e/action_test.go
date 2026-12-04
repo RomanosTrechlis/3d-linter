@@ -19,6 +19,10 @@ import (
 func gateScript(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile("../../github-action/action.yml")
+	if os.IsNotExist(err) {
+		// A copy of cli/ alone (gremlins' mutation runs) has no github-action/.
+		t.Skip("github-action/action.yml not found next to cli/")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
