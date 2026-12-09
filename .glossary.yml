@@ -26,3 +26,7 @@ terms:
     reason: plugin implies third-party extensibility, which is not promised
   - use: suppression
     definition: An inline opt-out (3dl:allow) that requires a reason string.
+  - use: reserved word
+    avoid: [keyword]
+    definition: A word a programming language reserves everywhere, so it can never be an identifier (switch, lambda). Never flagged as a bare token in files of that language.
+    reason: users call avoid words "keywords" too
