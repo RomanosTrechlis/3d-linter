@@ -38,7 +38,7 @@ jobs:
         run: go vet ./...
       - run: go test ./...
 
-  # The repo gates itself with its own action (spec §3: dogfood from day one).
+  # The repo gates itself with its own action (dogfood from day one; see .glossary.yml).
   dogfood:
     if: github.ref_type != 'tag'
     runs-on: ubuntu-latest

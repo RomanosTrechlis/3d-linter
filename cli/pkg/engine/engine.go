@@ -11,7 +11,7 @@ import (
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
-// Finding is one flagged occurrence (spec §3): file, line, matched token,
+// Finding is one flagged occurrence (see .glossary.yml): file, line, matched token,
 // the canonical Term, the reason.
 type Finding struct {
 	File          string `json:"file"`
@@ -37,7 +37,7 @@ func (f Finding) Message() string {
 	return msg
 }
 
-// Pack is one family of deterministic checks (spec §3 "Rule Pack").
+// Pack is one family of deterministic checks (see "rule pack" in .glossary.yml).
 // Packs return active and suppressed Findings; diff filtering is applied by
 // the engine so every pack gets it for free.
 type Pack interface {

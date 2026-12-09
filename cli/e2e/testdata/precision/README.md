@@ -35,9 +35,9 @@ Every Finding at the pinned commits, judged by hand. A false positive (FP) is a 
 
 ## Trade-off rule
 
-A precision fix tightens matching, so it can also lose true positives (TP). A change ships only if, on this baseline, it removes at least 5 false positives per true positive lost. Re-review the Terms whose counts moved to apply the rule.
+A precision fix tightens matching, so it can also lose true positives (TP). A change ships only if, summed over the whole baseline (realistic and probe rows alike), the false positives it removes minus the ones it adds are at least 5 times the true positives it loses. A change that loses no true positive ships if it lowers the false positive total. Update `baseline.json` and the reviewed tally in the same change.
 
-Homonyms (the same word naming another concept: a DOM `container`, a "callback function", a crash that is not a panic) are out of reach for the Gate: matching is exact-token, never semantic. Scopes and suppressions handle them now; F8 and the Advisor (F15) later.
+Homonyms (the same word naming another concept: a DOM `container`, a "callback function", a crash that is not a panic) are out of reach for the Gate: matching is exact-token, never semantic. Scopes and suppressions handle them now; [F8](../../../../docs/SPEC.md) and the [Advisor (F15)](../../../../docs/SPEC.md) later.
 
 ## Run
 

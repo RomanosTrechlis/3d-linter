@@ -21,7 +21,7 @@ Teams that practice Domain-Driven Design (and any team that cares about naming) 
 
 The domain language lives in [.glossary.yml](../.glossary.yml), the single source of truth, maintained in the tool's own format (the repo eats its own dogfood). It is not restated here.
 
-Some avoid words an earlier draft of this section listed (error, word, entry, ignore, vocabulary file, banned words, AI review, feature flag, …) are deliberately not enforced: they are too common in code to gate, so they live only as guidance.
+Some avoid words are deliberately not enforced: error, word, entry, ignore, vocabulary file, banned words, AI review, AI gate, auto-fix, full-repo scan, feature flag. Most are too common in code to gate, so they live only as guidance.
 
 ## 4. Functional requirements
 
