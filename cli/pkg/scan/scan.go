@@ -19,7 +19,7 @@ type Model struct {
 	Files []File
 	// Languages is the scan.Language of every file the walk visits, including
 	// files diff-only mode skips reading (non-empty languages only).
-	Languages map[string]bool // stub: #31 fills it in Walk
+	Languages map[string]bool
 }
 
 // File is one scanned file with its tokens and inline suppressions.
@@ -106,7 +106,7 @@ func IsGlossary(name string) bool {
 
 // Walk scans the tree rooted at root and returns the Model.
 func Walk(root string, opt Options) (*Model, error) {
-	m := &Model{Root: root}
+	m := &Model{Root: root, Languages: map[string]bool{}}
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			if path == root {
@@ -130,6 +130,9 @@ func Walk(root string, opt Options) (*Model, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if l := Language(rel); l != "" {
+			m.Languages[l] = true // before Only: unchanged files still count
+		}
 		if opt.Only != nil && !opt.Only(rel) {
 			return nil
 		}

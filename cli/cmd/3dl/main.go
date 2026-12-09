@@ -108,6 +108,11 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	if err != nil {
 		return engine.Result{}, err
 	}
+	for _, g := range gs {
+		for _, w := range g.ReservedWarnings(model.Languages) {
+			fmt.Fprintln(os.Stderr, "3dl: warning:", w)
+		}
+	}
 	return engine.Run(model, changed, []engine.Pack{vocab.New(gs)}), nil
 }
 

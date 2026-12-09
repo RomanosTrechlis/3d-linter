@@ -195,9 +195,15 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 		if !g.Scope.Match(rel) {
 			continue
 		}
+		lang := scan.Language(f.Path)
 		for i, tok := range f.Tokens {
 			h, ok := matcher[tok.Key]
 			if !ok || !h.term.Scope.Match(rel) {
+				continue
+			}
+			// A bare reserved word is syntax, not vocabulary; sub-words of an
+			// identifier (switchMode) stay Findings.
+			if tok.Parent == "" && scan.IsReserved(lang, tok.Text) {
 				continue
 			}
 			if p.partOfUseTerm(gi, f.Tokens, i) {
