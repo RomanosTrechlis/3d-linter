@@ -139,9 +139,10 @@ func TestCanonicalUseTermProtectionMore(t *testing.T) {
 			// "mark  holder" with two spaces is not the term
 			{Text: "mark", Key: "mark", Line: 3, Col: 1},
 			{Text: "holder", Key: "holder", Line: 3, Col: 7},
-			// adjacent but on different lines is not the term either
+			// adjacent in the token list but not on consecutive lines (a wrap onto
+			// the very next line is the term) is not the term either
 			{Text: "mark", Key: "mark", Line: 4, Col: 1},
-			{Text: "holder", Key: "holder", Line: 5, Col: 6},
+			{Text: "holder", Key: "holder", Line: 6, Col: 6},
 		},
 	}}})
 	var lines []int

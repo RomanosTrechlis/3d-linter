@@ -251,6 +251,10 @@ func relTo(dir, path string) string {
 // pass while a bare "mark" still fails.
 // ponytail: exact identifier + adjacent word pairs only; 3+-word prose terms
 // wait for real demand.
+// shortcut: a wrapped prose Term pairs only the last token of line N with the
+// first of line N+1 (a two-word Term, no identifier sub-words, no blank line
+// between); a wrap inside a 3+-word Term, or a break the scanner sees as a
+// gap (a code fence, a table row), stays a Finding — upgrade on real demand.
 func (p *Pack) partOfUseTerm(gi int, toks []scan.Token, i int) bool {
 	uk := p.useKeys[gi]
 	tok := toks[i]
@@ -259,21 +263,28 @@ func (p *Pack) partOfUseTerm(gi int, toks []scan.Token, i int) bool {
 		return true
 	}
 	// Pairs: an adjacent sibling word — same identifier (gap 0–1 across a
-	// case/-/_ boundary) or same prose line (gap 1, the space).
+	// case/-/_ boundary), same prose line (gap 1, the space), or prose
+	// wrapped onto the very next line.
 	for _, j := range []int{i - 1, i + 1} {
 		if j < 0 || j >= len(toks) {
 			continue
 		}
 		n := toks[j]
-		if n.Line != tok.Line || n.Parent != tok.Parent {
-			continue
-		}
 		first, second := n, tok
 		if j > i {
 			first, second = tok, n
 		}
-		gap := second.Col - (first.Col + len(first.Text))
-		if gap < 0 || gap > 1 {
+		switch second.Line - first.Line {
+		case 0:
+			gap := second.Col - (first.Col + len(first.Text))
+			if n.Parent != tok.Parent || gap < 0 || gap > 1 {
+				continue
+			}
+		case 1:
+			if n.Parent != "" || tok.Parent != "" {
+				continue
+			}
+		default:
 			continue
 		}
 		for _, v := range variants(first.Key + second.Key) {
