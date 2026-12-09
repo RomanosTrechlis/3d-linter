@@ -23,3 +23,11 @@ terms:
     avoid: [diary]
     scope:
       include: ["**/*.md"]
+# #31: avoid words that some languages reserve. Never exempt in a language that
+# does not reserve them, nor as an identifier sub-word or in another case.
+  - use: selector
+    avoid: [switch]
+  - use: closure
+    avoid: [lambda]
+  - use: kind
+    avoid: [class]

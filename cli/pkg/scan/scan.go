@@ -17,6 +17,9 @@ import (
 type Model struct {
 	Root  string
 	Files []File
+	// Languages is the scan.Language of every file the walk visits, including
+	// files diff-only mode skips reading (non-empty languages only).
+	Languages map[string]bool // stub: #31 fills it in Walk
 }
 
 // File is one scanned file with its tokens and inline suppressions.
