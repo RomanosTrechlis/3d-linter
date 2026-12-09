@@ -251,10 +251,12 @@ func relTo(dir, path string) string {
 // pass while a bare "mark" still fails.
 // ponytail: exact identifier + adjacent word pairs only; 3+-word prose terms
 // wait for real demand.
-// shortcut: a wrapped prose Term pairs only the last token of line N with the
-// first of line N+1 (a two-word Term, no identifier sub-words, no blank line
-// between); a wrap inside a 3+-word Term, or a break the scanner sees as a
-// gap (a code fence, a table row), stays a Finding — upgrade on real demand.
+// shortcut: a wrap pairs only the last token of line N with the first of line
+// N+1 (two-word Terms, no identifier sub-words). Only a line with no tokens
+// breaks the pair (blank, bare code fence, table separator row); punctuation,
+// list and table markers and sentence ends do not. In code, a single-word
+// identifier has no Parent either, so `return transport` above `adapter = …`
+// pairs too. Upgrade when a real Finding is lost this way.
 func (p *Pack) partOfUseTerm(gi int, toks []scan.Token, i int) bool {
 	uk := p.useKeys[gi]
 	tok := toks[i]
