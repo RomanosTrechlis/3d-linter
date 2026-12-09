@@ -161,10 +161,21 @@ var (
 )
 
 func scanFile(rel string, data []byte, opt Options) File {
-	f := File{Path: rel}
-	prose := proseExts[strings.ToLower(filepath.Ext(rel))]
+	mask := !opt.Strings && !proseExts[strings.ToLower(filepath.Ext(rel))]
+	lines := strings.Split(string(data), "\n")
 	mk := masker{lang: Language(rel)}
-	for i, line := range strings.Split(string(data), "\n") {
+	f := scanLines(rel, lines, &mk, mask)
+	if mk.open != 0 {
+		// A literal still open at end of file is likelier a misread opener than
+		// a real one: mask line by line instead of hiding every later line.
+		f = scanLines(rel, lines, &masker{}, mask)
+	}
+	return f
+}
+
+func scanLines(rel string, lines []string, mk *masker, mask bool) File {
+	f := File{Path: rel}
+	for i, line := range lines {
 		line = strings.TrimSuffix(line, "\r")
 		ln := i + 1
 
@@ -197,7 +208,7 @@ func scanFile(rel string, data []byte, opt Options) File {
 			line = string(b)
 		}
 
-		if !prose && !opt.Strings {
+		if mask {
 			line = mk.line(line)
 		}
 		f.Tokens = append(f.Tokens, tokenize(line, ln)...)

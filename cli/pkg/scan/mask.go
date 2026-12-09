@@ -7,9 +7,11 @@ package scan
 // A quote directly after a letter/digit is treated as an apostrophe (don't,
 // user's), not an opener. The zero value, lang "", masks single lines only.
 //
-// shortcut: lexing is by file extension and per line, not a parse — a regex
-// literal holding a backtick, or a Python string-prefix quirk, can mislead it;
-// per-language accuracy is F8 (tree-sitter), not more regex.
+// shortcut: lexing is by file extension and per line, not a parse. A misread
+// opener (a regex literal holding a backtick, nested template literals) hides
+// Findings until a later quote closes it; only one still open at end of file
+// falls back to line-local masking (scanFile). Per-language accuracy is F8
+// (tree-sitter), not more regex.
 type masker struct {
 	lang  string
 	open  byte // quote byte of the literal spanning lines; 0 when none is open
@@ -19,9 +21,6 @@ type masker struct {
 	doc   bool // Python docstring: followed to its end but left scanned
 	block bool // inside a /* */ comment
 }
-
-// maskStrings masks one line on its own: the line-local masker.
-func maskStrings(line string) string { return (&masker{}).line(line) }
 
 func (m *masker) cstyle() bool {
 	return m.lang == "go" || m.lang == "javascript" || m.lang == "java" || m.lang == "csharp"
@@ -61,9 +60,21 @@ func (m *masker) line(s string) string {
 				blank(i)
 				blank(i + 1)
 				i++
-			case c == m.open && run(s, i, c) >= m.n:
-				i += m.n - 1
-				m.open, m.doc = 0, false
+			case c == m.open:
+				// The run of quotes is taken whole: counting it again from each
+				// of its bytes is quadratic.
+				r := 1
+				if m.n > 1 {
+					r = run(s, i, c)
+				}
+				if r >= m.n {
+					m.open, m.doc = 0, false
+				} else if !m.doc {
+					for j := i; j < i+r; j++ {
+						blank(j)
+					}
+				}
+				i += r - 1
 			case !m.doc:
 				blank(i)
 			}
@@ -89,7 +100,9 @@ func (m *masker) line(s string) string {
 			i++
 		case !local && m.start(s, i):
 			i += m.n - 1
-		case c == '"' || c == '`' || (c == '\'' && (i == 0 || !isWordByte(s[i-1]))):
+		// Python has no bare apostrophes in code: a quote after a letter ends a
+		// string prefix (b'"', f'#').
+		case c == '"' || c == '`' || (c == '\'' && (i == 0 || !isWordByte(s[i-1]) || m.lang == "python" && !local)):
 			q = c
 		}
 	}
@@ -162,17 +175,17 @@ func (m *masker) start(s string, i int) bool {
 }
 
 // docOpener reports whether only indentation (and a string prefix such as r)
-// comes before s[i] on its line: such a literal is a docstring.
+// comes before s[i] on its line: such a literal is a docstring. A UTF-8 byte
+// order mark counts as indentation.
 func docOpener(s string, i int) bool {
 	for p := 0; p < 2 && i > 0 && isStrPrefix(s[i-1]); p++ {
 		i--
 	}
-	for j := 0; j < i; j++ {
-		if s[j] != ' ' && s[j] != '\t' {
-			return false
-		}
+	// Right to left, so each opener walks only the spaces just before it.
+	for i > 0 && (s[i-1] == ' ' || s[i-1] == '\t') {
+		i--
 	}
-	return true
+	return i == 0 || s[:i] == "\ufeff"
 }
 
 func isStrPrefix(c byte) bool {

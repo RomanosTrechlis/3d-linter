@@ -5,6 +5,9 @@ import (
 	"testing"
 )
 
+// maskStrings masks one line on its own: the line-local masker.
+func maskStrings(line string) string { return (&masker{}).line(line) }
+
 // A lone backtick in a /* */ comment opens no raw string; the comment's end
 // returns to code, where a backtick does.
 func TestMaskBlockCommentOpensNoString(t *testing.T) {
