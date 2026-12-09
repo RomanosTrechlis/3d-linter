@@ -33,6 +33,12 @@ Every Finding at the pinned commits, judged by hand. A false positive (FP) is a 
 
 `nostarch/` in the Rust book is a print copy of `src/`, so most book Findings appear twice.
 
+## Trade-off rule
+
+A precision fix tightens matching, so it can also lose true positives (TP). A change ships only if, on this baseline, it removes at least 5 false positives per true positive lost. Re-review the Terms whose counts moved to apply the rule.
+
+Homonyms (the same word naming another concept: a DOM `container`, a "callback function", a crash that is not a panic) are out of reach for the Gate: matching is exact-token, never semantic. Scopes and suppressions handle them now; F8 and the Advisor (F15) later.
+
 ## Run
 
 ```console

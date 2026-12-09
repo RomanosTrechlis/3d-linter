@@ -19,17 +19,9 @@ Teams that practice Domain-Driven Design (and any team that cares about naming) 
 
 ## 3. Domain language
 
-(This glossary is itself maintained in the tool's own format — see [.glossary.yml](../.glossary.yml); the repo eats its own dogfood.)
+The domain language lives in [.glossary.yml](../.glossary.yml), the single source of truth, maintained in the tool's own format (the repo eats its own dogfood). It is not restated here.
 
-- **Glossary** — the versioned YAML file in the repo (`.glossary.yml`) defining Terms. The single source of truth. _Avoid:_ dictionary, vocabulary file.
-- **Term** — one canonical concept: a `use` name, its `avoid` list, an optional `reason` and definition. _Avoid:_ word, entry.
-- **Avoid list** — the forbidden synonyms for a Term (e.g. `use: practitioner, avoid: [user, customer]`). Matching is exact-token (+ trivial plural/casing variants), never semantic — semantics belong to the Advisor. _Avoid:_ banned words, blacklist.
-- **Finding** — one flagged occurrence: file, line, matched token, the canonical Term, the reason. _Avoid:_ error, violation (findings in advisory surfaces are not failures).
-- **Gate** — the deterministic PR check that fails when Findings exist in the diff. _Avoid:_ AI review.
-- **Advisor** — the paid, out-of-band AI layer producing suggestions (bootstrap, semantic drift, maintenance reports). Never blocks. _Avoid:_ AI gate, auto-fix.
-- **Diff-only mode** — the default: only tokens *introduced by the PR* are gated; pre-existing code and third-party references are never flagged. The central false-positive defense. _Avoid:_ full-repo scan (that's `audit`, an explicit opt-in command).
-- **Rule Pack** — a pluggable family of deterministic checks the engine runs (vocabulary is Rule Pack #1; conventions and dependency boundaries come later — §9). Every Rule Pack obeys the §2 law and emits Findings through the same reporting pipeline. _Avoid:_ plugin (implies third-party extensibility, which is not promised), feature flag.
-- **Suppression** — an inline opt-out (`// 3dl:allow user -- passport API field`) requiring a reason string. _Avoid:_ ignore (bare, reasonless).
+Some avoid words an earlier draft of this section listed (error, word, entry, ignore, vocabulary file, banned words, AI review, feature flag, …) are deliberately not enforced: they are too common in code to gate, so they live only as guidance.
 
 ## 4. Functional requirements
 
