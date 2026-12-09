@@ -91,7 +91,7 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 - Files: binaries (a NUL byte in the first 8,000 bytes, as git decides), files over 1 MiB (exactly 1 MiB is scanned), lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
 - Symlinks, to files or directories, inside or outside the tree, and other non-regular files (FIFOs, devices) — they are never followed or read, in diff-only mode too. The one exception is a symlinked glossary, which is read, so projects can share one
 - Unreadable files (skipped silently, the scan goes on)
-- String literal contents, unless `--strings` is passed (quote detection is line-local; multi-line strings pass through — per-language accuracy arrives with tree-sitter, SPEC F8)
+- String literal contents, unless `--strings` is passed (quotes are read line by line; by file extension, Go raw strings, JavaScript/TypeScript template literals, Java text blocks, C# verbatim and raw strings and Python triple-quoted strings may span lines. Python docstrings stay scanned. Any other extension masks single lines only. Per-language accuracy arrives with tree-sitter, SPEC F8)
 
 ## Determinism (N1)
 
