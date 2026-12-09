@@ -71,6 +71,22 @@ func TestReservedWarningsSortedOneEach(t *testing.T) {
 	}
 }
 
+// The warning names the word that is exempt, which may be another form of the
+// avoid word: avoid "param" leaves `param` flagged and exempts only `params`.
+func TestReservedWarningsNameTheExemptWord(t *testing.T) {
+	for _, c := range []struct{ avoid, lang, want string }{
+		{"param", "csharp", `"params" (a form of avoid "param") is a C# reserved word — it is not flagged in .cs files`},
+		{"extend", "java", `"extends" (a form of avoid "extend") is a Java reserved word — it is not flagged in .java files`},
+		{"implement", "java", `"implements" (a form of avoid "implement") is a Java reserved word — it is not flagged in .java files`},
+		{"none", "python", `"None" (a form of avoid "none") is a Python reserved word — it is not flagged in .py files`},
+	} {
+		got := glossaryAvoiding(c.avoid).ReservedWarnings(map[string]bool{c.lang: true})
+		if want := []string{c.want}; !slices.Equal(got, want) {
+			t.Errorf("avoid %q: got %q, want %q", c.avoid, got, want)
+		}
+	}
+}
+
 // Terms are all consulted, not just the first.
 func TestReservedWarningsAcrossTerms(t *testing.T) {
 	g := &Glossary{Terms: []Term{

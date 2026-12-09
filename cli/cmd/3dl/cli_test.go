@@ -171,6 +171,22 @@ func TestReservedWordWarningOnlyForPresentLanguages(t *testing.T) {
 	}
 }
 
+// Two glossaries avoiding the same reserved word warn once.
+func TestReservedWordWarningOnceAcrossGlossaries(t *testing.T) {
+	const glossary = "terms:\n  - use: closure\n    avoid: [lambda]\n"
+	dir := t.TempDir()
+	put(t, dir, ".glossary.yml", glossary)
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, "sub/.glossary.yml", glossary)
+	put(t, dir, "tool.py", "x = 1\n")
+
+	if got := runStderr(t, dir, runOpts{}); strings.Count(got, reservedWarning) != 1 {
+		t.Errorf("want the warning once, got stderr %q", got)
+	}
+}
+
 // Diff-only mode never reads unchanged files, yet their language still counts.
 func TestReservedWordWarningInDiffOnlyMode(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {

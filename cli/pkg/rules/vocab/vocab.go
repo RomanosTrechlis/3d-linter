@@ -202,8 +202,8 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 				continue
 			}
 			// A bare reserved word is syntax, not vocabulary; sub-words of an
-			// identifier (switchMode) stay Findings.
-			if tok.Parent == "" && scan.IsReserved(lang, tok.Text) {
+			// identifier (switchMode) and affixed names (lambda_) stay Findings.
+			if tok.Parent == "" && !tok.Affixed && scan.IsReserved(lang, tok.Text) {
 				continue
 			}
 			if p.partOfUseTerm(gi, f.Tokens, i) {

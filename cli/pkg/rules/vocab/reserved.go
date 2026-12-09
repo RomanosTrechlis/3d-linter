@@ -12,10 +12,11 @@ var languageNames = map[string]string{
 	"go": "Go", "javascript": "JavaScript", "python": "Python", "java": "Java", "csharp": "C#",
 }
 
-// ReservedWarnings returns one warning per avoid word that is a reserved word
-// of a language present in the repo (langs, as in scan.Model.Languages), sorted.
-// The word is never flagged as a bare token in that language's files, so the
-// glossary author should know the avoid word does nothing there.
+// ReservedWarnings returns one warning per reserved word that an avoid word
+// would match in a language present in the repo (langs, as in
+// scan.Model.Languages), sorted. Such a word is never flagged as a bare token in
+// that language's files. It is named exactly, since it may be another form of
+// the avoid word: avoid "param" exempts `params`, while `param` stays flagged.
 func (g *Glossary) ReservedWarnings(langs map[string]bool) []string {
 	present := make([]string, 0, len(langs))
 	for l, ok := range langs {
@@ -27,20 +28,29 @@ func (g *Glossary) ReservedWarnings(langs map[string]bool) []string {
 	var out []string
 	for _, t := range g.Terms {
 		for _, w := range t.Avoid {
-			// The words the avoid word matches, so avoid "Switch" and "for each"
-			// are caught too — the same expansion Check's index uses.
+			// The same expansion Check's index uses.
 			vk := plurals(scan.Key(w))
-			var names, exts []string
+			exempt := map[string][]string{} // reserved word → languages reserving it
 			for _, l := range present {
-				if slices.ContainsFunc(scan.ReservedWords(l), func(r string) bool { return slices.Contains(vk, scan.Key(r)) }) {
+				for _, r := range scan.ReservedWords(l) {
+					if slices.Contains(vk, scan.Key(r)) {
+						exempt[r] = append(exempt[r], l)
+					}
+				}
+			}
+			for r, ls := range exempt {
+				var names, exts []string
+				for _, l := range ls {
 					names = append(names, languageNames[l])
 					exts = append(exts, scan.Extensions(l)...)
 				}
-			}
-			if len(names) > 0 {
 				slices.Sort(exts)
-				out = append(out, fmt.Sprintf("avoid %q is a %s reserved word — it is not flagged in %s files",
-					w, strings.Join(names, "/"), strings.Join(exts, ", ")))
+				subject := fmt.Sprintf("avoid %q", w)
+				if r != w {
+					subject = fmt.Sprintf("%q (a form of avoid %q)", r, w)
+				}
+				out = append(out, fmt.Sprintf("%s is a %s reserved word — it is not flagged in %s files",
+					subject, strings.Join(names, "/"), strings.Join(exts, ", ")))
 			}
 		}
 	}

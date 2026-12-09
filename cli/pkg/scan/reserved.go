@@ -26,9 +26,10 @@ var reserved = map[string]map[string]bool{
 		double else enum extends final finally float for goto if implements import instanceof int
 		interface long native new package private protected public return short static strictfp
 		super switch synchronized this throw throws transient try void volatile while true false null`),
-	// C#'s predefined type aliases (int, string, object…) count as builtins, not
-	// reserved words, like Go's string.
-	"csharp": words(`abstract as base break case catch checked class const continue default delegate do
+	// C#'s predefined type names (int, string, object…) are reserved words,
+	// unlike Go's string or Java's String.
+	"csharp": words(`bool byte char decimal double float int long object sbyte short string uint ulong
+		ushort abstract as base break case catch checked class const continue default delegate do
 		else enum event explicit extern false finally fixed for foreach goto if implicit in interface
 		internal is lock namespace new null operator out override params private protected public
 		readonly ref return sealed sizeof stackalloc static struct switch this throw true try typeof

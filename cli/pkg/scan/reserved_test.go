@@ -44,7 +44,7 @@ func TestIsReservedLeavesContextualWordsAndBuiltins(t *testing.T) {
 		{"csharp", "get"}, {"csharp", "async"}, {"javascript", "type"}, {"javascript", "get"},
 		{"python", "match"}, {"python", "type"}, {"python", "list"}, {"python", "print"},
 		{"go", "error"}, {"go", "string"}, {"go", "len"}, {"go", "nil"},
-		{"javascript", "string"}, {"java", "String"}, {"csharp", "string"},
+		{"javascript", "string"}, {"java", "String"},
 	} {
 		if IsReserved(c.lang, c.w) {
 			t.Errorf("IsReserved(%q, %q) = true, want false (contextual or builtin)", c.lang, c.w)
@@ -63,6 +63,13 @@ func TestIsReservedPerLanguage(t *testing.T) {
 		{"java", "lambda", false}, {"java", "func", false}, {"java", "function", false},
 		{"javascript", "namespace", false}, {"javascript", "lambda", false},
 		{"go", "func", true}, {"python", "def", true},
+		// C#'s predefined type names are reserved; elsewhere they are builtins.
+		{"csharp", "string", true}, {"go", "string", false}, {"java", "String", false},
+		{"csharp", "bool", true}, {"csharp", "byte", true}, {"csharp", "char", true},
+		{"csharp", "decimal", true}, {"csharp", "double", true}, {"csharp", "float", true},
+		{"csharp", "int", true}, {"csharp", "long", true}, {"csharp", "object", true},
+		{"csharp", "sbyte", true}, {"csharp", "short", true}, {"csharp", "uint", true},
+		{"csharp", "ulong", true}, {"csharp", "ushort", true}, {"csharp", "String", false},
 	} {
 		if got := IsReserved(c.lang, c.w); got != c.want {
 			t.Errorf("IsReserved(%q, %q) = %v, want %v", c.lang, c.w, got, c.want)
