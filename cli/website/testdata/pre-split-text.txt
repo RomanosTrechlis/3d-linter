@@ -111,7 +111,7 @@ Also check the contents of string literals, which are skipped by default.
 Exit codes: 0 clean, 1 Findings, 2 error, such as a glossary that does not parse or a base ref that does not exist.
 Glossary
 Every field but use is optional:
-scope: # globs relative to this file's folder include: ["src/**", "docs/**"] exclude: ["**/generated/**"] terms: - use: practitioner avoid: [user, customer] reason: '"user" is too generic and "customer" implies payment' definition: A person following their daily practice.
+scope: # globs relative to this file's folder include: ["src/**", "docs/**"] exclude: ["**/generated/**"] terms: - use: practitioner avoid: [user, customer] allow: ["user agent"] reason: '"user" is too generic and "customer" implies payment' definition: A person following their daily practice.
 scope: exclude: ["auth/**"]
 Field
 Meaning
@@ -121,6 +121,10 @@ Every Finding names it.
 avoid
 The synonyms that fail the gate.
 Write them in singular: user also catches Users and userId.
+allow
+Allowed phrases, such as "user agent": this term’s avoid words are fine inside them.
+They match in comments, Markdown and identifiers (inside a longer one too) and across a line wrap, with the plural on the last word; words on one line must be one byte apart, so markup or a curly apostrophe breaks a phrase, and so does a suffix on the last word (user agent-based needs its own phrase).
+3dl warns about a phrase that has no effect or that is an avoid word itself.
 reason
 Why the term was chosen.
 It appears on the PR annotation.
@@ -161,6 +165,7 @@ Suppressed Findings still count in every report, and SARIF carries their reasons
 What is skipped
 Dependency and build folders: node_modules, vendor, dist, build, target, .venv and the like.
 Binary files, files over 1 MiB, lockfiles, minified files, source maps and SVGs.
+Changelogs such as CHANGELOG.md, HISTORY.rst or NEWS, which record the past and name old words on purpose.
 Symlinks, which are never followed (a symlinked glossary is the one exception).
 The contents of string literals, unless you pass --strings.
 In diff-only mode, every file the change did not touch.

@@ -48,7 +48,9 @@ func TestAvoidListIsNotSingularized(t *testing.T) {
 	findings, _ := p.Check(m)
 	got := map[string]bool{}
 	for _, f := range findings {
-		got[f.Match] = true
+		for _, l := range f.Locations {
+			got[l.Match] = true
+		}
 	}
 	if got["new"] {
 		t.Error(`avoid "news" must not match the unrelated word "new"`)

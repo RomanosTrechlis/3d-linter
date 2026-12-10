@@ -54,6 +54,7 @@ terms:
   - use: practitioner       # the canonical term
     avoid: [user, customer] # forbidden synonyms, written in singular — exact tokens,
                             # plus trivial plural/case variants (user ≙ Users). Never semantic.
+    allow: ["user agent"]   # allowed phrases: an avoid word is fine inside one
     definition: A person following their daily practice.
     reason: '"user" is too generic and "customer" implies payment'
     scope:                  # optional: narrows where this term applies, inside the glossary's scope
@@ -63,6 +64,8 @@ terms:
 Matching covers identifiers in any language (`camelCase`, `snake_case`, `kebab-case`, `PascalCase` are split into words; compound forms match too, so avoiding `blacklist` also flags `black_list`) and prose in comments and Markdown. <!-- 3dl:allow blacklist -- the docs must name the example -->
 
 Words inside one of your own canonical `use` terms are never flagged: with `use: vice mark` + `avoid: [mark]`, both `viceMark` and prose "vice mark" pass while a bare `mark` still fails.
+
+**Allowed phrases quiet a homonym.** An avoid word can be the right word with the wrong meaning: a team that says `hook` avoids `callback`, yet a "callback function" may just be a function the caller passes in. List such phrases on the Term (`allow: ["callback function"]`) and its avoid words inside them are neither Findings nor suppressions. A phrase can be any length and matches like a multi-word `use` term, case-insensitively, with the plural on its last word only (`callback functions`, not `callbacks function`): in prose, in identifiers (`callback_function`, `callbackFunction`), and with a hyphenated or camelCase name counted as one word (`callback-based API`, `callback URLs`). It is also allowed inside a longer identifier (`addCallbackFunction`) and wrapped onto the next line, in code too. In prose, two words on one line must be separated by a single byte (normally a space), so markup (`**callback** function`), a double space or a curly apostrophe breaks a phrase. So does a longer name where the phrase has a word: `myCallback URL` before it, or a suffix on its last word, as `the user agent-based filter` still flags `user` under `allow: ["user agent"]` (list `user agent-based` as its own phrase). It covers only its own Term's avoid words. `3dl` warns on stderr about a phrase that contains none of them, one that does nothing because an earlier Term lists the same avoid word (move it there), and one that is the avoid word itself (`allow: ["call back"]` allows every `callback`).
 
 **Write avoid words in singular.** `user` also matches `users`, but an avoid word is never reduced: `avoid: [news]` matches `news` only, not the unrelated `new`. When an avoid word ends in `s`, `3dl` prints a warning on stderr (your report on stdout is unaffected). Plural expansion is English-only (`s`/`es`/`ies`); for other languages list the plural forms you want.
 
@@ -91,6 +94,7 @@ Suppressed Findings stay visible: they are counted in every report and carried i
 - Directories: `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `testdata`, `dist`, `build`, `target`, `__pycache__`, `.svelte-kit`, `.next`, `.nuxt`, `.venv`, `venv`, `.tox`
 - In diff-only mode, every file the change did not touch (only changed files are read)
 - Files: binaries (a NUL byte in the first 8,000 bytes, as git decides), files over 1 MiB (exactly 1 MiB is scanned), lockfiles, `*.min.*`, `*.svg`, `*.map`, and glossary files themselves
+- Changelogs, in every mode: they record the past and legitimately name avoid words. That is any file named `CHANGELOG`, `CHANGES`, `HISTORY`, `NEWS`, `RELEASES`, `RELEASE-NOTES` or `RELEASE_NOTES` (any casing) with no extension or `.md`, `.markdown`, `.rst`, `.txt` or `.adoc`; `history.go` is code and stays scanned, and so do fragment folders such as `changelog.d/`
 - Symlinks, to files or directories, inside or outside the tree, and other non-regular files (FIFOs, devices) — they are never followed or read, in diff-only mode too. The one exception is a symlinked glossary, which is read, so projects can share one
 - Unreadable files (skipped silently, the scan goes on)
 - String literal contents, unless `--strings` is passed (quotes are read line by line; by file extension, Go raw strings, JavaScript/TypeScript template literals, Java text blocks, C# verbatim and raw strings and Python triple-quoted strings may span lines. Python docstrings stay scanned. Any other extension masks single lines only, and so does a file where such a string is still open at its end (likelier a misread opener than a real one). A misread that closes later hides Findings until it does. Per-language accuracy arrives with tree-sitter, SPEC F8)

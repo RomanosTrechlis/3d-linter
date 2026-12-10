@@ -11,8 +11,8 @@ import (
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
-// Finding is one flagged occurrence (see .glossary.yml): file, line, matched token,
-// the canonical Term, the reason.
+// Finding is one avoid word of a Term in one file (see .glossary.yml): where it
+// occurs, the canonical Term, the reason.
 type Finding struct {
 	File          string `json:"file"`
 	Line          int    `json:"line"`
@@ -23,6 +23,31 @@ type Finding struct {
 	Rule          string `json:"rule"`
 	Note          string `json:"note,omitempty"`
 	Justification string `json:"suppress_reason,omitempty"` // set on suppressed Findings
+	// Locations are every occurrence the Finding covers, by line then column.
+	// File/Line/Col/Match are the anchor: Locations[0].
+	Locations []Location `json:"locations"`
+}
+
+// Location is one occurrence of a Finding's avoid word.
+type Location struct {
+	Line          int    `json:"line"`
+	Col           int    `json:"col"`
+	Match         string `json:"match"`
+	Note          string `json:"note,omitempty"`
+	Justification string `json:"suppress_reason,omitempty"`
+}
+
+// FromLocations sets the Finding's own fields from Locations, which must be
+// sorted and non-empty: the anchor is the first, with its Justification, and
+// the Note is the first one any of them has.
+func (f *Finding) FromLocations() {
+	a := f.Locations[0]
+	f.Line, f.Col, f.Match, f.Justification, f.Note = a.Line, a.Col, a.Match, a.Justification, ""
+	for _, l := range f.Locations {
+		if f.Note == "" {
+			f.Note = l.Note
+		}
+	}
 }
 
 // Message renders the human-readable message for a Finding.
@@ -39,7 +64,8 @@ func (f Finding) Message() string {
 
 // Pack is one family of deterministic checks (see "rule pack" in .glossary.yml).
 // Packs return active and suppressed Findings; diff filtering is applied by
-// the engine so every pack gets it for free.
+// the engine so every pack gets it for free. Every Finding must carry its
+// Locations: diff mode narrows them and drops a Finding left with none.
 type Pack interface {
 	Name() string
 	Check(m *scan.Model) (findings, suppressed []Finding)
@@ -51,8 +77,8 @@ type Result struct {
 	Suppressed []Finding `json:"suppressed"`
 }
 
-// Run executes all packs and, when changed is non-nil, keeps only Findings on
-// added/modified lines (F6 diff-only mode).
+// Run executes all packs and, when changed is non-nil, keeps only the locations
+// on added/modified lines (F6 diff-only mode).
 func Run(m *scan.Model, changed diff.LineSet, packs []Pack) Result {
 	var res Result
 	for _, p := range packs {
@@ -71,9 +97,20 @@ func filter(fs []Finding, changed diff.LineSet) []Finding {
 	}
 	var out []Finding
 	for _, f := range fs {
-		if changed[f.File][f.Line] {
-			out = append(out, f)
+		var locs []Location // a new slice: the pack's stays as it was
+		for _, l := range f.Locations {
+			if changed[f.File][l.Line] {
+				locs = append(locs, l)
+			}
 		}
+		if len(locs) == 0 {
+			continue
+		}
+		// shortcut: a new line reusing a name the file already had is still a
+		// Finding (forced reuse); F8 (declaration-aware scanning) is the upgrade.
+		f.Locations = locs
+		f.FromLocations()
+		out = append(out, f)
 	}
 	return out
 }

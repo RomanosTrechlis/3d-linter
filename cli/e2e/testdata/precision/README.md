@@ -17,18 +17,20 @@ Most Terms are ones the project's team could really ship. Three are **probes**, 
 
 Every Finding at the pinned commits, judged by hand. A false positive (FP) is a line the team behind the glossary would not want changed.
 
+**Unit:** this tally still counts occurrences, one line per Finding, the unit before #36. Since #36 a Finding is one avoid word in one file, and `baseline.json` counts in that unit. #38 re-reviews this tally in the new unit.
+
 | Repo | Term (avoid) | Kind | Findings | TP | FP | FP cause |
 |---|---|---|---:|---:|---:|---|
 | cobra | completion (autocomplete) | realistic | 1 | 1 | 0 | |
 | cobra | argument (param) | realistic | 0 | 0 | 0 | none since #32 masked multi-line strings (was 12: shell/PowerShell code in Go raw strings) |
 | zustand | store (container) | realistic | 16 | 0 | 16 | local DOM variable `container` in tests (12), CSS classes `.code-container` (4) |
 | zustand | selector (getter) | realistic | 1 | 0 | 1 | JS property getters, a different concept |
-| requests | hook (callback) | realistic | 8 | 2 | 6 | user callback functions in docs, changelog history; TP: "callback hooks" in models.py (debatable) |
+| requests | hook (callback) | realistic | 6 | 2 | 4 | user callback functions in docs (2 fewer since #41 skips `HISTORY.md`); TP: "callback hooks" in models.py (debatable) |
 | requests | transport adapter (transport) | realistic | 0 | 0 | 0 | none since #33 (was 1: the use Term wrapped across two lines) |
 | book | panic (crash) | realistic | 28 | 14 | 14 | crashes that are not panics (UB, aborts, C nulls, servers), `"crash and burn"` sample output |
-| **realistic total** | | | **54** | **17** | **37** | **FP rate 69%** (75% before #31–#33) |
+| **realistic total** | | | **52** | **17** | **35** | **FP rate 67%** (69% before #41, 75% before #31–#33) |
 | cobra | flag (switch) | probe | 2 | 0 | 2 | Go `switch` in Markdown code fences (was 17 before reserved words, #31, and string masking, #32) |
-| requests | session (client) | probe | 71 | 0 | 71 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings (2 more since #32 scans docstrings) |
+| requests | session (client) | probe | 69 | 0 | 69 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings (2 more since #32 scans docstrings, 2 fewer since #41 skips `HISTORY.md`) |
 | book | trait (interface) | probe | 62 | 0 | 62 | API, FFI, ABI, user interface, `LICENSE-APACHE` (2) |
 
 `nostarch/` in the Rust book is a print copy of `src/`, so most book Findings appear twice.

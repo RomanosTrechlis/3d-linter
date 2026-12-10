@@ -66,6 +66,7 @@
 <span class="c-key">terms:</span>
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user, customer]
+    <span class="c-key">allow:</span> [<span class="c-str">"user agent"</span>]
     <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic and "customer" implies payment'</span>
     <span class="c-key">definition:</span> A person following their daily practice.
     <span class="c-key">scope:</span>
@@ -80,6 +81,10 @@
       <tr>
         <td><code>avoid</code></td>
         <td>The synonyms that fail the gate. Write them in singular: <code>user</code> also catches <code>Users</code> and <code>userId</code>.</td>
+      </tr>
+      <tr>
+        <td><code>allow</code></td>
+        <td>Allowed phrases, such as <code>"user agent"</code>: this term’s avoid words are fine inside them. They match in comments, Markdown and identifiers (inside a longer one too) and across a line wrap, with the plural on the last word; words on one line must be one byte apart, so markup or a curly apostrophe breaks a phrase, and so does a suffix on the last word (<code>user agent-based</code> needs its own phrase). <code>3dl</code> warns about a phrase that has no effect or that is an avoid word itself.</td>
       </tr>
       <tr>
         <td><code>reason</code></td>
