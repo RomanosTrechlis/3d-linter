@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/precision/baseline.json from this run")
@@ -58,29 +60,20 @@ func TestPrecision(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("%s: audit exit %d\n%s", r.name, code, errOut)
 		}
-		var res struct {
-			Findings []struct {
-				File  string `json:"file"`
-				Line  int    `json:"line"`
-				Col   int    `json:"col"`
-				Match string `json:"match"`
-				Use   string `json:"use"`
-			} `json:"findings"`
-		}
+		var res engine.Result
 		if err := json.Unmarshal([]byte(out), &res); err != nil {
 			t.Fatalf("%s: %v", r.name, err)
 		}
 		s := precisionSummary{Commit: r.commit, Terms: map[string]int{}}
-		// One line per finding with its source line, for reviewing false positives by eye.
-		var review strings.Builder
 		for _, f := range res.Findings {
 			s.Terms[f.Use]++
-			fmt.Fprintf(&review, "%s:%d:%d\t%s → %s\t%s\n", f.File, f.Line, f.Col, f.Match, f.Use,
-				sourceLine(filepath.Join(repo, filepath.FromSlash(f.File)), f.Line))
 		}
+		review := reviewLines(res.Findings, func(file string, line int) string {
+			return sourceLine(filepath.Join(repo, filepath.FromSlash(file)), line)
+		})
 		got[r.name] = s
 		reviewPath := filepath.Join(cache, r.name+".findings.tsv")
-		if err := os.WriteFile(reviewPath, []byte(review.String()), 0o644); err != nil {
+		if err := os.WriteFile(reviewPath, []byte(review), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("%-9s %4d finding(s) %v — review: %s", r.name, len(res.Findings), s.Terms, reviewPath)
@@ -127,6 +120,15 @@ func TestPrecision(t *testing.T) {
 			}
 		}
 	}
+}
+
+// reviewLines is the .findings.tsv a reviewer reads to judge each Finding.
+func reviewLines(findings []engine.Finding, source func(file string, line int) string) string {
+	var b strings.Builder
+	for _, f := range findings {
+		fmt.Fprintf(&b, "%s:%d:%d\t%s → %s\t%s\n", f.File, f.Line, f.Col, f.Match, f.Use, source(f.File, f.Line))
+	}
+	return b.String()
 }
 
 // checkout leaves dir at commit with a pristine tree, fetching only that
