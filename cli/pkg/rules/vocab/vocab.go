@@ -197,14 +197,16 @@ type hit struct {
 type phrases struct {
 	keys  map[string]bool
 	words int // length of the longest, in words
+	size  int // length of the longest key, in bytes
 }
 
 func allowedPhrases(t *Term) phrases {
 	p := phrases{keys: map[string]bool{}}
 	for _, a := range t.Allow {
 		words := scan.Words(a)
-		p.keys[scan.Key(strings.Join(words, ""))] = true
-		p.words = max(p.words, len(words))
+		key := scan.Key(strings.Join(words, ""))
+		p.keys[key] = true
+		p.words, p.size = max(p.words, len(words)), max(p.size, len(key))
 	}
 	return p
 }
@@ -213,6 +215,11 @@ func allowedPhrases(t *Term) phrases {
 func (p phrases) covers(toks []scan.Token, i int) bool {
 	if partOfRun(p.keys, toks, i, 1, p.words) {
 		return true
+	}
+	// A name longer than any phrase or its plural cannot be part of one, and
+	// walking to its end for every hit in it would be quadratic.
+	if len(toks[i].Parent) > p.size+2 {
+		return false
 	}
 	// Again with each hyphenated or camelCase name as one word
 	// ("callback-based API", "callback URLs"): its whole token follows its

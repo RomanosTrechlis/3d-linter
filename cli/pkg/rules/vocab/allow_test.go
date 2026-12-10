@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
@@ -198,5 +199,22 @@ func TestAllowedPhraseUselessWarns(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: warnings = %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// Speed is a non-negotiable: no hit may walk its whole identifier. Quadratic,
+// this takes tens of seconds; linear, well under one. The deadline is for CI.
+func TestAllowedPhraseHugeIdentifierIsLinear(t *testing.T) {
+	const words = 60_000
+	start := time.Now()
+	findings, _, _ := checkTree(t, map[string]string{
+		".glossary.yml": hookGlossary,
+		"a.go":          "var " + strings.Repeat("callback_", words) + "x int",
+	})
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("took %v", took)
+	}
+	if len(findings) != words {
+		t.Errorf("findings = %d, want %d", len(findings), words)
 	}
 }
