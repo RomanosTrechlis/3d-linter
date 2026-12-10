@@ -6,6 +6,7 @@ package scan
 import (
 	"bytes"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -70,6 +71,26 @@ var skipDirs = map[string]bool{
 // glossary discovery so both walks agree).
 func SkipDir(name string) bool { return skipDirs[name] }
 
+// IsChangelog reports whether the slash path rel names a changelog file.
+// Changelogs record the past and legitimately name avoid words, so they are
+// never scanned. Code with such a name (history.go) is not a changelog.
+// shortcut: fragment folders (changelog.d/) are still scanned, add them on real
+// demand.
+func IsChangelog(rel string) bool {
+	name := path.Base(rel)
+	ext := path.Ext(name)
+	switch strings.ToLower(ext) {
+	case "", ".md", ".markdown", ".rst", ".txt", ".adoc":
+	default:
+		return false
+	}
+	switch strings.ToUpper(strings.TrimSuffix(name, ext)) {
+	case "CHANGELOG", "CHANGES", "HISTORY", "NEWS", "RELEASES", "RELEASE-NOTES", "RELEASE_NOTES":
+		return true
+	}
+	return false
+}
+
 var skipExts = map[string]bool{
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".ico": true,
 	".pdf": true, ".zip": true, ".gz": true, ".tar": true, ".jar": true,
@@ -125,7 +146,7 @@ func Walk(root string, opt Options) (*Model, error) {
 			return nil
 		}
 		if skipNames[name] || skipExts[strings.ToLower(filepath.Ext(name))] ||
-			IsGlossary(name) || strings.Contains(name, ".min.") {
+			IsGlossary(name) || IsChangelog(name) || strings.Contains(name, ".min.") {
 			return nil
 		}
 		rel, err := filepath.Rel(root, path)
