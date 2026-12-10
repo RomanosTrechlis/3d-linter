@@ -1,0 +1,340 @@
+package website
+
+// Every example on the site is input plus outcome, and these tests prove it (#49):
+//
+//	<figure class="example" data-example="name">
+//	  <pre data-file=".glossary.yml">…</pre>
+//	  <pre data-file="signup.go">…</pre>
+//	  <pre data-run="3dl check ." data-exit="1">…exact output…</pre>
+//	</figure>
+//
+// The files go into an empty temp dir, the command runs there with a 3dl built from this
+// module, and stdout and stderr together must equal the data-run text, byte for byte.
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+var bin string // the 3dl under test, built once in TestMain
+
+// TestMain builds 3dl here, not in cli/e2e: that package skips itself on GitHub Actions,
+// and the site tests are what CI and the website deploy run.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "3dl-site")
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	bin = filepath.Join(dir, "3dl")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	if out, err := exec.Command("go", "build", "-o", bin, "../cmd/3dl").CombinedOutput(); err != nil {
+		fmt.Printf("building 3dl: %v\n%s", err, out)
+		os.Exit(1)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+type example struct {
+	page, name string
+	files      map[string]string
+	args       []string // after "3dl"
+	exit       int
+	output     string
+}
+
+// pageExamples reads the examples under doc, and says what is wrong with the blocks that
+// cannot be verified. Anything that looks like an example must be one, so that a typo does
+// not leave it unchecked.
+func pageExamples(page string, doc *node) (out []example, problems []error) {
+	names := map[string]bool{}
+	checked := map[*node]bool{}
+	for _, fig := range doc.all("figure") {
+		if !slices.Contains(strings.Fields(fig.attr["class"]), "example") {
+			continue
+		}
+		checked[fig] = true
+		for _, pre := range fig.all("pre") {
+			checked[pre] = true
+		}
+		e, err := parseExample(page, fig)
+		if err == nil && names[e.name] {
+			err = errors.New("the name is used twice on this page")
+		}
+		names[e.name] = true
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s, example %q: %w", page, e.name, err))
+			continue
+		}
+		out = append(out, e)
+	}
+	for _, attr := range []string{"data-example", "data-file", "data-run", "data-exit"} {
+		for _, n := range doc.withAttr(attr) {
+			if !checked[n] {
+				problems = append(problems, fmt.Errorf(`%s: <%s %s=%q> is not part of a <figure class="example"> or its <pre>, so nothing checks it`,
+					page, n.name, attr, n.attr[attr]))
+			}
+		}
+	}
+	return out, problems
+}
+
+func parseExample(page string, fig *node) (example, error) {
+	e := example{page: page, name: fig.attr["data-example"], files: map[string]string{}}
+	if e.name == "" {
+		return e, errors.New("no data-example name")
+	}
+	runs := 0
+	for _, pre := range fig.all("pre") {
+		file, isFile := pre.attr["data-file"]
+		command, isRun := pre.attr["data-run"]
+		if isFile == isRun {
+			return e, errors.New("every <pre> needs data-file or data-run, one of the two")
+		}
+		text, err := preText(pre)
+		if err != nil {
+			return e, err
+		}
+		if isFile {
+			if _, ok := e.files[file]; ok {
+				return e, fmt.Errorf("file %q is there twice", file)
+			}
+			if !filepath.IsLocal(file) {
+				return e, fmt.Errorf("file %q is not a path inside the example", file)
+			}
+			e.files[file] = text
+			continue
+		}
+		runs++
+		// shortcut: split on spaces, with no shell; add quoting when an example needs it.
+		args := strings.Fields(command)
+		if len(args) == 0 || args[0] != "3dl" {
+			return e, fmt.Errorf("data-run=%q must run 3dl", command)
+		}
+		if strings.ContainsAny(command, "\"'\\|&;<>$`*") {
+			return e, fmt.Errorf("data-run=%q needs a shell, which the test does not use", command)
+		}
+		if e.exit, err = strconv.Atoi(pre.attr["data-exit"]); err != nil {
+			return e, fmt.Errorf("data-exit=%q is not an exit code", pre.attr["data-exit"])
+		}
+		e.args, e.output = args[1:], text
+	}
+	if runs != 1 {
+		return e, fmt.Errorf("want exactly one <pre data-run>, got %d", runs)
+	}
+	return e, nil
+}
+
+// preText is the text of a <pre> as a browser shows it: a newline right after the opening
+// tag does not count. The last line always ends in a newline. Only <code> and <span> are
+// allowed inside, so an unescaped "<" fails instead of dropping out of the text.
+func preText(pre *node) (string, error) {
+	var text strings.Builder
+	for i, k := range pre.kids {
+		if i == 0 && k.name == "" {
+			text.WriteString(strings.TrimPrefix(k.text, "\n"))
+			continue
+		}
+		for _, n := range k.find(func(*node) bool { return true }) {
+			switch n.name {
+			case "":
+				text.WriteString(n.text)
+			case "code", "span":
+			default:
+				return "", fmt.Errorf("<%s> inside a <pre>: write < as &lt;", n.name)
+			}
+		}
+	}
+	s := text.String()
+	if s != "" && !strings.HasSuffix(s, "\n") {
+		s += "\n"
+	}
+	return s, nil
+}
+
+// runExample returns what a terminal would show, and the exit code.
+// shortcut: no git repo is set up, so --diff and --staged cannot be shown; init one here
+// when an example needs them.
+func runExample(t *testing.T, e example) (string, int) {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range e.files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out bytes.Buffer
+	cmd := exec.Command(bin, e.args...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+	err := cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case errors.As(err, &exit):
+		return out.String(), exit.ExitCode()
+	case err != nil:
+		t.Fatal(err)
+	}
+	return out.String(), 0
+}
+
+// drift is empty when the page says what 3dl did, and otherwise shows where they differ.
+func drift(e example, output string, exit int) string {
+	if output == e.output && exit == e.exit {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s, example %q: the page and `3dl %s` differ\n", e.page, e.name, strings.Join(e.args, " "))
+	if exit != e.exit {
+		fmt.Fprintf(&b, "exit code: expected %d, actual %d\n", e.exit, exit)
+	}
+	want, got := slices.Collect(strings.Lines(e.output)), slices.Collect(strings.Lines(output))
+	line := func(lines []string, i int) string {
+		if i >= len(lines) {
+			return "(no line)"
+		}
+		return "|" + strings.TrimSuffix(lines[i], "\n") + "|"
+	}
+	for i := range max(len(want), len(got)) {
+		if i >= len(want) || i >= len(got) || want[i] != got[i] {
+			fmt.Fprintf(&b, "line %d\n  expected (page): %s\n  actual   (3dl):  %s\n", i+1, line(want, i), line(got, i))
+		}
+	}
+	return b.String()
+}
+
+func verify(t *testing.T, e example) {
+	t.Helper()
+	output, exit := runExample(t, e)
+	if d := drift(e, output, exit); d != "" {
+		t.Error(d)
+	}
+}
+
+func TestSiteExamples(t *testing.T) {
+	var htmlFiles []string
+	for f := range siteFiles(t) {
+		if strings.HasSuffix(f, ".html") {
+			htmlFiles = append(htmlFiles, f)
+		}
+	}
+	slices.Sort(htmlFiles)
+	eachPage(t, htmlFiles, func(t *testing.T, page string, doc *node) {
+		examples, problems := pageExamples(page, doc)
+		for _, p := range problems {
+			t.Error(p)
+		}
+		for _, e := range examples {
+			t.Run(e.name, func(t *testing.T) { verify(t, e) })
+		}
+	})
+}
+
+func TestHowItWorksIsAVerifiedExample(t *testing.T) {
+	sections := load(t, "index.html").all("section")
+	how := one(t, slices.DeleteFunc(sections, func(n *node) bool { return n.attr["id"] != "how" }), `<section id="how">`)
+	if strings.Contains(strings.Join(blocks(how), " "), "signup.go:42") {
+		t.Error(`the hand-written output "✗ signup.go:42 …" is still in the section; 3dl never prints it`)
+	}
+	examples, problems := pageExamples("index.html", how)
+	for _, p := range problems {
+		t.Error(p)
+	}
+	for _, e := range examples {
+		if e.name != "how-it-works" {
+			continue
+		}
+		if e.exit != 1 {
+			t.Errorf("data-exit=%d: the card shows a pull request failing, which is exit code 1", e.exit)
+		}
+		verify(t, e)
+		return
+	}
+	t.Error(`index.html: section "how" has no <figure class="example" data-example="how-it-works">`)
+}
+
+// The checker's own tests. load takes a path from website/, hence the way into testdata.
+func fixture(t *testing.T, name string) ([]example, []error) {
+	t.Helper()
+	return pageExamples(name, load(t, "../cli/website/testdata/"+name))
+}
+
+func TestExampleThatMatchesPasses(t *testing.T) {
+	examples, problems := fixture(t, "examples-ok.html")
+	if len(problems) != 0 || len(examples) != 2 {
+		t.Fatalf("got %d examples, want 2; problems: %v", len(examples), problems)
+	}
+	// The HTML escapes and highlighting are not part of the file.
+	if got, want := examples[0].files["src/signup.go"], "package signup\n\n// <T> is a user & a \"name\".\ntype NewUser struct{}\n"; got != want {
+		t.Errorf("file = %q, want %q", got, want)
+	}
+	for _, e := range examples {
+		t.Run(e.name, func(t *testing.T) { verify(t, e) })
+	}
+}
+
+func TestExampleThatDriftsShowsADiff(t *testing.T) {
+	examples, problems := fixture(t, "examples-drift.html")
+	if len(problems) != 0 || len(examples) != 1 {
+		t.Fatalf("got %d examples, want 1; problems: %v", len(examples), problems)
+	}
+	output, exit := runExample(t, examples[0])
+	want := "examples-drift.html, example \"stale\": the page and `3dl check .` differ\n" +
+		"exit code: expected 0, actual 1\n" +
+		"line 1\n" +
+		"  expected (page): |✗ a.go:1 introduces \"user\"|\n" +
+		"  actual   (3dl):  |a.go:1:4: \"user\" is on the avoid list — use \"practitioner\" [vocab]|\n" +
+		"line 2\n" +
+		"  expected (page): (no line)\n" +
+		"  actual   (3dl):  |1 finding(s)|\n"
+	if got := drift(examples[0], output, exit); got != want {
+		t.Errorf("diff:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestBlocksThatCannotBeVerifiedAreRejected(t *testing.T) {
+	examples, problems := fixture(t, "examples-bad.html")
+	if len(examples) != 1 {
+		t.Errorf("got %d examples, want only the first \"twice-named\"", len(examples))
+	}
+	want := []string{
+		`"": no data-example name`,
+		`"no-run": want exactly one <pre data-run>, got 0`,
+		`"two-runs": want exactly one <pre data-run>, got 2`,
+		`"other-program": data-run="rm -rf ." must run 3dl`,
+		`"pipe": data-run="3dl check . | head" needs a shell`,
+		`"no-exit": data-exit="" is not an exit code`,
+		`"escapes": file "../a.go" is not a path inside the example`,
+		`"same-file": file "a.go" is there twice`,
+		`"plain-pre": every <pre> needs data-file or data-run`,
+		`"unescaped": <T> inside a <pre>`,
+		`"twice-named": the name is used twice`,
+		`<figure data-example="class-typo"> is not part of`,
+		`<pre data-run="3dl check"> is not part of`,
+		`<pre data-exit="0"> is not part of`,
+	}
+	if len(problems) != len(want) {
+		t.Errorf("got %d problems, want %d: %v", len(problems), len(want), problems)
+	}
+	for _, w := range want {
+		if !slices.ContainsFunc(problems, func(p error) bool { return strings.Contains(p.Error(), w) }) {
+			t.Errorf("no problem says %s", w)
+		}
+	}
+}
