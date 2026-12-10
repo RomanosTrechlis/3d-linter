@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI reference — 3D-Linter</title>
+<meta name="description" content="The 3dl commands, their flags and the exit codes.">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../site.css">
+<!-- Umami: self-hosted, cookieless analytics -->
+<script defer src="https://analytics.guildmark.cloud/script.js" data-website-id="54c483d2-8178-457a-af19-62ff40f598da"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="wrap">
+  <header class="site">
+    <a class="logo" href="../index.html" title="3D, as in Domain-Driven Design">
+      <svg width="28" height="28" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="5" y1="5" x2="43" y2="43">
+            <stop offset="0" stop-color="#a78bfa"/>
+            <stop offset="1" stop-color="#7c5cf0"/>
+          </linearGradient>
+        </defs>
+        <path d="M14,5 H34 A9,9 0 0 1 43,14 V26 A9,9 0 0 1 34,35 H22 L15,43 V35 H14 A9,9 0 0 1 5,26 V14 A9,9 0 0 1 14,5 Z"
+              fill="#151a24" stroke="url(#lg)" stroke-width="2.6" stroke-linejoin="round"/>
+        <line x1="15" y1="16" x2="27" y2="16" stroke="#8b96ab" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="24.5" y1="11.5" x2="16.5" y2="20.5" stroke="#f87171" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="15" y1="25.5" x2="33" y2="25.5" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>
+      <span>3<b>d</b>-linter</span>
+    </a>
+    <nav aria-label="Site">
+      <a href="../index.html#how">How it works</a>
+      <a href="../index.html#law">The law</a>
+      <a href="../docs/index.html">Get started</a>
+      <a href="../docs/cli.html">Reference</a>
+      <a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a>
+    </nav>
+  </header>
+</div>
+
+<div class="wrap docs">
+  <nav class="side" aria-label="Documentation">
+    <input type="checkbox" id="docs-menu">
+    <label for="docs-menu">Documentation menu</label>
+    <ul>
+      <li><a href="index.html">Getting started</a></li>
+      <li><a href="glossary.html">Writing a glossary</a></li>
+      <li><a href="matching.html">How matching works</a></li>
+      <li><a href="suppressions.html">Suppressions and exceptions</a></li>
+      <li><a href="cli.html" aria-current="page">CLI reference</a></li>
+      <li><a href="output.html">Output formats</a></li>
+      <li><a href="ci.html">CI integrations</a></li>
+      <li><a href="faq.html">FAQ and troubleshooting</a></li>
+    </ul>
+  </nav>
+
+  <main id="main">
+    <h1>CLI reference</h1>
+    <p class="lead">
+      Everything the CLI and the glossary accept. The
+      <a href="https://github.com/RomanosTrechlis/3d-linter/blob/master/cli/README.md">CLI README</a>
+      has the full details.
+    </p>
+
+    <h2 class="sub">Commands</h2>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Command</th><th>What it does</th></tr>
+      <tr>
+        <td><code>3dl check --diff BASE</code></td>
+        <td>Gates only the lines added or changed since <code>BASE</code>, counted from the merge base. Untracked files count whole. This is what CI runs.</td>
+      </tr>
+      <tr>
+        <td><code>3dl check --staged</code></td>
+        <td>Gates only the lines the next commit adds or changes, for pre-commit hooks. Untracked files and unstaged edits are ignored.</td>
+      </tr>
+      <tr>
+        <td><code>3dl check [path]</code></td>
+        <td>Gates the whole tree.</td>
+      </tr>
+      <tr>
+        <td><code>3dl audit [path]</code></td>
+        <td>Scans the whole tree and reports without failing. Add <code>--gate</code> to fail on Findings.</td>
+      </tr>
+      <tr>
+        <td><code>3dl init [path]</code></td>
+        <td>Writes a starter <code>.glossary.yml</code> and <code>.github/workflows/3dl.yml</code>. Files that already exist are left alone.</td>
+      </tr>
+    </table>
+    </div>
+    <p class="note">Flags for <code>check</code> and <code>audit</code>:</p>
+    <div class="scroll">
+    <table class="ref flags">
+      <tr>
+        <td><code>--format</code></td>
+        <td><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations.</td>
+      </tr>
+      <tr>
+        <td><code>--glossary FILE</code></td>
+        <td>Use this one glossary instead of finding them in the tree.</td>
+      </tr>
+      <tr>
+        <td><code>--strings</code></td>
+        <td>Also check the contents of string literals, which are skipped by default.</td>
+      </tr>
+    </table>
+    </div>
+    <p class="note">
+      Exit codes: <code>0</code> clean, <code>1</code> Findings, <code>2</code> error, such as a glossary
+      that does not parse or a base ref that does not exist.
+    </p>
+    <nav class="pager" aria-label="Previous and next page">
+      <a rel="prev" href="suppressions.html">← Suppressions and exceptions</a>
+      <a rel="next" href="output.html">Output formats →</a>
+    </nav>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 GuildMark — deterministic gates, AI advisors.</div>
+    <div><a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

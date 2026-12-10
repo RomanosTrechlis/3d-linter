@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing a glossary — 3D-Linter</title>
+<meta name="description" content="The .glossary.yml format: terms, avoid words, reasons, definitions and scope.">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../site.css">
+<!-- Umami: self-hosted, cookieless analytics -->
+<script defer src="https://analytics.guildmark.cloud/script.js" data-website-id="54c483d2-8178-457a-af19-62ff40f598da"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="wrap">
+  <header class="site">
+    <a class="logo" href="../index.html" title="3D, as in Domain-Driven Design">
+      <svg width="28" height="28" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="5" y1="5" x2="43" y2="43">
+            <stop offset="0" stop-color="#a78bfa"/>
+            <stop offset="1" stop-color="#7c5cf0"/>
+          </linearGradient>
+        </defs>
+        <path d="M14,5 H34 A9,9 0 0 1 43,14 V26 A9,9 0 0 1 34,35 H22 L15,43 V35 H14 A9,9 0 0 1 5,26 V14 A9,9 0 0 1 14,5 Z"
+              fill="#151a24" stroke="url(#lg)" stroke-width="2.6" stroke-linejoin="round"/>
+        <line x1="15" y1="16" x2="27" y2="16" stroke="#8b96ab" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="24.5" y1="11.5" x2="16.5" y2="20.5" stroke="#f87171" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="15" y1="25.5" x2="33" y2="25.5" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>
+      <span>3<b>d</b>-linter</span>
+    </a>
+    <nav aria-label="Site">
+      <a href="../index.html#how">How it works</a>
+      <a href="../index.html#law">The law</a>
+      <a href="../docs/index.html">Get started</a>
+      <a href="../docs/cli.html">Reference</a>
+      <a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a>
+    </nav>
+  </header>
+</div>
+
+<div class="wrap docs">
+  <nav class="side" aria-label="Documentation">
+    <input type="checkbox" id="docs-menu">
+    <label for="docs-menu">Documentation menu</label>
+    <ul>
+      <li><a href="index.html">Getting started</a></li>
+      <li><a href="glossary.html" aria-current="page">Writing a glossary</a></li>
+      <li><a href="matching.html">How matching works</a></li>
+      <li><a href="suppressions.html">Suppressions and exceptions</a></li>
+      <li><a href="cli.html">CLI reference</a></li>
+      <li><a href="output.html">Output formats</a></li>
+      <li><a href="ci.html">CI integrations</a></li>
+      <li><a href="faq.html">FAQ and troubleshooting</a></li>
+    </ul>
+  </nav>
+
+  <main id="main">
+    <h1>Writing a glossary</h1>
+    <p class="note">Every field but <code>use</code> is optional:</p>
+<pre><code><span class="c-key">scope:</span>                        <span class="c-com"># globs relative to this file's folder</span>
+  <span class="c-key">include:</span> [<span class="c-str">"src/**"</span>, <span class="c-str">"docs/**"</span>]
+  <span class="c-key">exclude:</span> [<span class="c-str">"**/generated/**"</span>]
+<span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user, customer]
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic and "customer" implies payment'</span>
+    <span class="c-key">definition:</span> A person following their daily practice.
+    <span class="c-key">scope:</span>
+      <span class="c-key">exclude:</span> [<span class="c-str">"auth/**"</span>]</code></pre>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Field</th><th>Meaning</th></tr>
+      <tr>
+        <td><code>use</code></td>
+        <td>The canonical term. Every Finding names it.</td>
+      </tr>
+      <tr>
+        <td><code>avoid</code></td>
+        <td>The synonyms that fail the gate. Write them in singular: <code>user</code> also catches <code>Users</code> and <code>userId</code>.</td>
+      </tr>
+      <tr>
+        <td><code>reason</code></td>
+        <td>Why the term was chosen. It appears on the PR annotation.</td>
+      </tr>
+      <tr>
+        <td><code>definition</code></td>
+        <td>What the term means. Shown instead of the reason when there is none.</td>
+      </tr>
+      <tr>
+        <td><code>scope</code></td>
+        <td><code>include</code> and <code>exclude</code> globs (<code>**</code> works). At the top, they choose the files this glossary checks; with <code>include</code>, only matching files are checked, and <code>exclude</code> always wins. On a term, they narrow where that term applies.</td>
+      </tr>
+    </table>
+    </div>
+    <nav class="pager" aria-label="Previous and next page">
+      <a rel="prev" href="index.html">← Getting started</a>
+      <a rel="next" href="matching.html">How matching works →</a>
+    </nav>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 GuildMark — deterministic gates, AI advisors.</div>
+    <div><a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a></div>
+  </div>
+</footer>
+
+</body>
+</html>
