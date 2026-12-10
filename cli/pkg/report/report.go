@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
@@ -39,9 +41,46 @@ func summary(res engine.Result) string {
 	return s
 }
 
+// maxListed bounds the other lines a Finding's "(also …)" list names.
+const maxListed = 10
+
+// grouped renders a Finding once: its message, with the anchor's note and then
+// each other line's, and the list of the lines besides the anchor's, each once.
+// item formats one listed line, whose first occurrence is Locations[i].
+func grouped(f engine.Finding, item func(line, i int) string) (msg, also string) {
+	if len(f.Locations) > 0 {
+		f.Note = f.Locations[0].Note // a copy: f.Note may be another line's
+	}
+	msg = f.Message()
+	var items []string
+	last, noted, others := f.Line, f.Line, 0
+	for i, l := range f.Locations { // sorted by line
+		if l.Line != last {
+			last = l.Line
+			if others++; others <= maxListed {
+				items = append(items, item(l.Line, i))
+			}
+		}
+		if l.Note != "" && l.Line != noted {
+			noted = l.Line
+			msg += fmt.Sprintf(" [line %d: %s]", l.Line, l.Note)
+		}
+	}
+	if others > maxListed {
+		items = append(items, "…")
+	}
+	if others > 0 {
+		also = " (also " + strings.Join(items, ", ") + ")"
+	}
+	return msg, also
+}
+
+func lineNumber(line, _ int) string { return strconv.Itoa(line) }
+
 func text(w io.Writer, res engine.Result) error {
 	for _, f := range res.Findings {
-		fmt.Fprintf(w, "%s:%d:%d: %s [%s]\n", f.File, f.Line, f.Col, f.Message(), f.Rule)
+		msg, also := grouped(f, lineNumber)
+		fmt.Fprintf(w, "%s:%d:%d: %s [%s]%s\n", f.File, f.Line, f.Col, msg, f.Rule, also)
 	}
 	if len(res.Findings) == 0 {
 		fmt.Fprint(w, "No findings.")
@@ -98,13 +137,16 @@ type sarifText struct {
 	Text string `json:"text"`
 }
 type sarifResult struct {
-	RuleID       string             `json:"ruleId"`
-	Level        string             `json:"level"`
-	Message      sarifText          `json:"message"`
-	Locations    []sarifLocation    `json:"locations"`
-	Suppressions []sarifSuppression `json:"suppressions,omitempty"`
+	RuleID    string          `json:"ruleId"`
+	Level     string          `json:"level"`
+	Message   sarifText       `json:"message"`
+	Locations []sarifLocation `json:"locations"`
+	// Uncapped, though GitHub shows at most 100 per result.
+	RelatedLocations []sarifLocation    `json:"relatedLocations,omitempty"`
+	Suppressions     []sarifSuppression `json:"suppressions,omitempty"`
 }
 type sarifLocation struct {
+	ID               int `json:"id,omitempty"` // what a message link points at
 	PhysicalLocation struct {
 		ArtifactLocation struct {
 			URI string `json:"uri"`
@@ -114,6 +156,7 @@ type sarifLocation struct {
 			StartColumn int `json:"startColumn"`
 		} `json:"region"`
 	} `json:"physicalLocation"`
+	Message *sarifText `json:"message,omitempty"`
 }
 type sarifSuppression struct {
 	Kind          string `json:"kind"`
@@ -122,6 +165,30 @@ type sarifSuppression struct {
 
 var ruleDescriptions = map[string]string{
 	"vocab": "Domain vocabulary: term is on the glossary avoid list",
+}
+
+func sarifAt(uri string, line, col int) sarifLocation {
+	var loc sarifLocation
+	loc.PhysicalLocation.ArtifactLocation.URI = uri
+	loc.PhysicalLocation.Region.StartLine = line
+	loc.PhysicalLocation.Region.StartColumn = col
+	return loc
+}
+
+// suppressions is one entry per distinct reason, in location order.
+func suppressions(f engine.Finding) []sarifSuppression {
+	locs := f.Locations
+	if len(locs) == 0 {
+		locs = []engine.Location{{Justification: f.Justification}}
+	}
+	var out []sarifSuppression
+	for _, l := range locs {
+		s := sarifSuppression{Kind: "inSource", Justification: l.Justification}
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func sarif(w io.Writer, res engine.Result) error {
@@ -147,19 +214,27 @@ func sarif(w io.Writer, res engine.Result) error {
 	}
 	add := func(f engine.Finding, sup []sarifSuppression) {
 		addRule(f.Rule)
-		r := sarifResult{RuleID: f.Rule, Level: "error", Message: sarifText{Text: f.Message()}, Suppressions: sup}
-		var loc sarifLocation
-		loc.PhysicalLocation.ArtifactLocation.URI = f.File
-		loc.PhysicalLocation.Region.StartLine = f.Line
-		loc.PhysicalLocation.Region.StartColumn = f.Col
-		r.Locations = []sarifLocation{loc}
+		// Code scanning shows a related location only if the message links to
+		// it; its id is its index in Locations.
+		msg, also := grouped(f, func(line, i int) string { return fmt.Sprintf("[%d](%d)", line, i) })
+		r := sarifResult{RuleID: f.Rule, Level: "error", Message: sarifText{Text: msg + also}, Suppressions: sup}
+		r.Locations = []sarifLocation{sarifAt(f.File, f.Line, f.Col)}
+		for i := 1; i < len(f.Locations); i++ {
+			l := f.Locations[i]
+			rel := sarifAt(f.File, l.Line, l.Col)
+			rel.ID = i
+			if l.Note != "" {
+				rel.Message = &sarifText{Text: l.Note}
+			}
+			r.RelatedLocations = append(r.RelatedLocations, rel)
+		}
 		log.Runs[0].Results = append(log.Runs[0].Results, r)
 	}
 	for _, f := range res.Findings {
 		add(f, nil)
 	}
 	for _, f := range res.Suppressed {
-		add(f, []sarifSuppression{{Kind: "inSource", Justification: f.Justification}})
+		add(f, suppressions(f))
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
@@ -173,8 +248,9 @@ var msgEscaper = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A")
 
 func github(w io.Writer, res engine.Result) error {
 	for _, f := range res.Findings {
+		msg, also := grouped(f, lineNumber)
 		fmt.Fprintf(w, "::error file=%s,line=%d,col=%d,title=3D-Linter (%s)::%s\n",
-			propEscaper.Replace(f.File), f.Line, f.Col, propEscaper.Replace(f.Rule), msgEscaper.Replace(f.Message()))
+			propEscaper.Replace(f.File), f.Line, f.Col, propEscaper.Replace(f.Rule), msgEscaper.Replace(msg+also))
 	}
 	fmt.Fprintln(w, summary(res))
 	return nil
