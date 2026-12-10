@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI integrations — 3D-Linter</title>
+<meta name="description" content="Run the gate with the GitHub Action, with pre-commit or in any CI runner.">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../site.css">
+<!-- Umami: self-hosted, cookieless analytics -->
+<script defer src="https://analytics.guildmark.cloud/script.js" data-website-id="54c483d2-8178-457a-af19-62ff40f598da"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="wrap">
+  <header class="site">
+    <a class="logo" href="../index.html" title="3D, as in Domain-Driven Design">
+      <svg width="28" height="28" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="5" y1="5" x2="43" y2="43">
+            <stop offset="0" stop-color="#a78bfa"/>
+            <stop offset="1" stop-color="#7c5cf0"/>
+          </linearGradient>
+        </defs>
+        <path d="M14,5 H34 A9,9 0 0 1 43,14 V26 A9,9 0 0 1 34,35 H22 L15,43 V35 H14 A9,9 0 0 1 5,26 V14 A9,9 0 0 1 14,5 Z"
+              fill="#151a24" stroke="url(#lg)" stroke-width="2.6" stroke-linejoin="round"/>
+        <line x1="15" y1="16" x2="27" y2="16" stroke="#8b96ab" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="24.5" y1="11.5" x2="16.5" y2="20.5" stroke="#f87171" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="15" y1="25.5" x2="33" y2="25.5" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>
+      <span>3<b>d</b>-linter</span>
+    </a>
+    <nav aria-label="Site">
+      <a href="../index.html#how">How it works</a>
+      <a href="../index.html#law">The law</a>
+      <a href="../docs/index.html">Get started</a>
+      <a href="../docs/cli.html">Reference</a>
+      <a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a>
+    </nav>
+  </header>
+</div>
+
+<div class="wrap docs">
+  <nav class="side" aria-label="Documentation">
+    <input type="checkbox" id="docs-menu">
+    <label for="docs-menu">Show documentation menu</label>
+    <ul>
+      <li><a href="index.html">Getting started</a></li>
+      <li><a href="glossary.html">Writing a glossary</a></li>
+      <li><a href="matching.html">How matching works</a></li>
+      <li><a href="suppressions.html">Suppressions and exceptions</a></li>
+      <li><a href="cli.html">CLI reference</a></li>
+      <li><a href="output.html">Output formats</a></li>
+      <li><a href="ci.html" aria-current="page">CI integrations</a></li>
+      <li><a href="faq.html">FAQ and troubleshooting</a></li>
+    </ul>
+  </nav>
+
+  <main id="main">
+    <h1>CI integrations</h1>
+    <p class="lead"><code>3dl init</code> writes a GitHub workflow for you (see <a href="index.html">Getting started</a>).</p>
+    <p class="or">Or wire the Action directly:</p>
+<pre><code><span class="c-key">on:</span> pull_request
+<span class="c-key">jobs:</span>
+  <span class="c-key">vocabulary:</span>
+    <span class="c-key">runs-on:</span> ubuntu-latest
+    <span class="c-key">steps:</span>
+      - <span class="c-key">uses:</span> actions/checkout@v4
+        <span class="c-key">with:</span> { <span class="c-key">fetch-depth:</span> 0 }
+      - <span class="c-key">uses:</span> RomanosTrechlis/3d-linter/github-action@v1</code></pre>
+    <p class="note">
+      <code>fetch-depth: 0</code> is optional: on the default shallow checkout the action fetches just
+      enough history to find the merge base. Inputs: <code>base</code> (defaults to the PR's base branch),
+      <code>format</code> (<code>github</code> for inline annotations, or <code>sarif</code> for code scanning)
+      and <code>args</code> (extra flags, such as <code>--strings</code>). <code>@v1</code> follows the latest
+      v1.x release; pin <code>@v1.0.0</code> or a commit SHA to freeze it.
+    </p>
+    <p class="or">Or gate every commit with <a href="https://pre-commit.com">pre-commit</a>, in <code>.pre-commit-config.yaml</code>:</p>
+<pre><code><span class="c-key">repos:</span>
+  - <span class="c-key">repo:</span> local
+    <span class="c-key">hooks:</span>
+      - <span class="c-key">id:</span> 3dl
+        <span class="c-key">name:</span> 3dl vocabulary gate
+        <span class="c-key">language:</span> golang
+        <span class="c-key">additional_dependencies:</span> [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.1.0]
+        <span class="c-key">entry:</span> 3dl check --staged
+        <span class="c-key">pass_filenames:</span> false</code></pre>
+    <p class="note">
+      pre-commit builds <code>3dl</code> once and reuses it, fetching Go if you don't have it. Only the
+      lines being committed are gated: untracked files and unstaged edits never block a commit.
+    </p>
+
+    <div class="surfaces">
+      <div class="surface"><div class="name">Go CLI</div><div class="when now">available</div></div>
+      <div class="surface"><div class="name">GitHub Action</div><div class="when now">available</div></div>
+      <div class="surface"><div class="name">GitLab CI</div><div class="when soon">planned</div></div>
+      <div class="surface"><div class="name">Jenkins</div><div class="when soon">planned</div></div>
+      <div class="surface"><div class="name">pre-commit</div><div class="when now">available</div></div>
+    </div>
+    <p class="note">
+      No wrapper for your CI yet? The binary already runs there:
+      <code class="long">3dl check --diff "$BASE" --format sarif</code> works in any runner, and the SARIF goes wherever
+      your platform reads it.
+    </p>
+    <nav class="pager" aria-label="Previous and next page">
+      <a rel="prev" href="output.html">← Output formats</a>
+      <a rel="next" href="faq.html">FAQ and troubleshooting →</a>
+    </nav>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 GuildMark — deterministic gates, AI advisors.</div>
+    <div><a href="https://github.com/RomanosTrechlis/3d-linter">GitHub</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

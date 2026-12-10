@@ -1,0 +1,185 @@
+3d-linter
+Vale for your domain language — with teeth
+The vocabulary your team agreed on.
+Enforced on every pull request.
+3D-Linter reads a .glossary.yml from your repo and fails PRs that introduce the terms you agreed to avoid — in identifiers, comments, and docs.
+Deterministic, offline, sub-second.
+Gate a repo in 15 minutes
+Why this exists: the streak bug
+A habit-tracking app had a glossary with one ambiguous term: “streak.”
+An engineer implemented it as consecutive days with a vice mark — an app that rewarded seven days of failure in a row.
+The feature shipped, had to be renamed (“Engagement Streak”), and re-implemented.
+The glossary existed.
+The definition was written down.
+Nothing enforced it.
+Vocabulary drift is a defect class, not a style nit.
+How it works
+Domain-Driven Design calls it the ubiquitous language; every team that cares about naming keeps the artifact either way — a glossary of canonical terms in a wiki that nothing reads.
+3D-Linter moves it into the repo and wires it to CI.
+1 — declare
+Write the glossary
+Canonical terms, the synonyms to avoid, and the reason — versioned and code-reviewed like everything else.
+terms: - use: practitioner avoid: [user, customer] reason: '"user" is too generic, "customer" implies payment'
+2 — gate
+Fail the PR, precisely
+Only lines the PR introduces are gated.
+Pre-existing code and third-party APIs never turn red.
+✗ signup.go:42 introduces "user" — glossary says "practitioner": "user" is too generic
+3 — evolve
+Let it accumulate
+Opt-outs need a written reason, so exceptions stay visible.
+The glossary grows into a reasoned record of what words mean here.
+id := u.ID // 3dl:allow user -- passport API field
+Built to survive week one
+A linter that is wrong too often gets deleted.
+Precision beats recall in every v0 decision:
+Diff-only by default.
+Installing the gate on a ten-year-old codebase produces zero Findings until someone introduces a term.
+A full-repo 3dl audit is a separate, explicit, advisory command.
+Exact-token matching only.
+Case variants and trivial plurals — no stemming, no fuzzy matching, no embeddings deciding whether your build fails.
+Suppressions carry reasons.
+3dl:allow without a written justification doesn't count, and suppression counts stay in the report.
+The gate is deterministic.
+AI is advisory.
+Same input, same verdict, every run, offline — that's what a merge-blocking check owes you.
+No LLM ever sits in the blocking path.
+The Gate — free, forever
+The Advisor — paid, planned
+What
+CLI + GitHub Action: avoid-list enforcement on PR diffs, full-repo audit, suppressions, SARIF/JSON output.
+bootstrap drafts a glossary from your codebase; semantic-drift PR comments; maintenance reports.
+Blocks merges?
+Yes — reproducibly.
+Never.
+Suggestions only.
+Network
+Zero calls.
+No telemetry, no accounts, no server.
+Your own LLM API key.
+Your code never transits ours.
+One command scaffolds the glossary and the workflow; the first PR is gated minutes later.
+# install go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1 # scaffold .glossary.yml + .github/workflows/3dl.yml 3dl init # check locally, exactly like CI will 3dl check --diff main
+Or wire the Action directly:
+on: pull_request jobs: vocabulary: runs-on: ubuntu-latest steps: - uses: actions/checkout@v4 with: { fetch-depth: 0 } - uses: RomanosTrechlis/3d-linter/github-action@v1
+fetch-depth: 0 is optional: on the default shallow checkout the action fetches just enough history to find the merge base.
+Inputs: base (defaults to the PR's base branch), format (github for inline annotations, or sarif for code scanning) and args (extra flags, such as --strings).
+@v1 follows the latest v1.x release; pin @v1.0.0 or a commit SHA to freeze it.
+Or gate every commit with pre-commit, in .pre-commit-config.yaml:
+repos: - repo: local hooks: - id: 3dl name: 3dl vocabulary gate language: golang additional_dependencies: [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.1.0] entry: 3dl check --staged pass_filenames: false
+pre-commit builds 3dl once and reuses it, fetching Go if you don't have it.
+Only the lines being committed are gated: untracked files and unstaged edits never block a commit.
+Go CLI
+available
+GitHub Action
+available
+GitLab CI
+planned
+Jenkins
+planned
+pre-commit
+available
+No wrapper for your CI yet?
+The binary already runs there: 3dl check --diff "$BASE" --format sarif works in any runner, and the SARIF goes wherever your platform reads it.
+Everything the CLI and the glossary accept.
+The CLI README has the full details.
+Commands
+Command
+What it does
+3dl check --diff BASE
+Gates only the lines added or changed since BASE, counted from the merge base.
+Untracked files count whole.
+This is what CI runs.
+3dl check --staged
+Gates only the lines the next commit adds or changes, for pre-commit hooks.
+Untracked files and unstaged edits are ignored.
+3dl check [path]
+Gates the whole tree.
+3dl audit [path]
+Scans the whole tree and reports without failing.
+Add --gate to fail on Findings.
+3dl init [path]
+Writes a starter .glossary.yml and .github/workflows/3dl.yml.
+Files that already exist are left alone.
+Flags for check and audit:
+--format
+text (the default) for people, json for scripts, sarif for code scanning, github for inline PR annotations.
+--glossary FILE
+Use this one glossary instead of finding them in the tree.
+--strings
+Also check the contents of string literals, which are skipped by default.
+Exit codes: 0 clean, 1 Findings, 2 error, such as a glossary that does not parse or a base ref that does not exist.
+Glossary
+Every field but use is optional:
+scope: # globs relative to this file's folder include: ["src/**", "docs/**"] exclude: ["**/generated/**"] terms: - use: practitioner avoid: [user, customer] allow: ["user agent"] reason: '"user" is too generic and "customer" implies payment' definition: A person following their daily practice.
+scope: exclude: ["auth/**"]
+Field
+Meaning
+use
+The canonical term.
+Every Finding names it.
+avoid
+The synonyms that fail the gate.
+Write them in singular: user also catches Users and userId.
+allow
+Allowed phrases, such as "user agent": this term’s avoid words are fine inside them.
+They match in comments, Markdown and identifiers (inside a longer one too) and across a line wrap, with the plural on the last word; words on one line must be one byte apart, so markup or a curly apostrophe breaks a phrase, and so does a suffix on the last word (user agent-based needs its own phrase).
+3dl warns about a phrase that has no effect or that is an avoid word itself.
+reason
+Why the term was chosen.
+It appears on the PR annotation.
+definition
+What the term means.
+Shown instead of the reason when there is none.
+scope
+include and exclude globs (** works).
+At the top, they choose the files this glossary checks; with include, only matching files are checked, and exclude always wins.
+On a term, they narrow where that term applies.
+How matching works
+Identifiers and prose.
+camelCase, snake_case, kebab-case and PascalCase names are split into words, and joined forms match too: avoiding signup flags signUp and sign_up.
+Comments and Markdown are checked as prose.
+Plurals, never stems.
+Case variants and English plurals (s, es, ies) match.
+An avoid word is never shortened, so avoid: [news] does not catch new.
+For other languages, list the plural forms yourself.
+A reserved word is never flagged in its own language.
+A bare occurrence of a word that Go, TypeScript/JavaScript, Python, Java or C# reserves (switch, lambda, class) is not a Finding in that language’s files: it is syntax, and nobody can rename it.
+Sub-words of an identifier (switchMode) and names with _ or $ attached (lambda_, $class) are still flagged.
+When an avoid word is a reserved word of a language your repo contains, 3dl prints a warning on stderr.
+Multi-word terms match identifiers only.
+avoid: [end user] flags endUser and end_user, but not the two words in a comment.
+3dl warns when an avoid term has several words.
+Your own terms are safe.
+With use: vice mark and avoid: [mark], viceMark and “vice mark” pass, while a bare mark fails.
+Any script.
+Greek, accented Latin and other scripts match, case-insensitively.
+One glossary per project.
+A .glossary.yml (or .glossary.yaml) can sit in any folder, and the nearest one above a file owns it, so each project in a monorepo keeps its own language.
+A symlinked glossary is read, so projects can share one.
+Suppressions
+id := profile.user // 3dl:allow user -- passport API field, not ours to rename
+The reason after -- is required: a bare allow does not suppress anything.
+Several directives can share a line, each with its own reason, and they work inside /* */ and <!-- --> comments too.
+Suppressed Findings still count in every report, and SARIF carries their reasons.
+What is skipped
+Dependency and build folders: node_modules, vendor, dist, build, target, .venv and the like.
+Binary files, files over 1 MiB, lockfiles, minified files, source maps and SVGs.
+Changelogs such as CHANGELOG.md, HISTORY.rst or NEWS, which record the past and name old words on purpose.
+Symlinks, which are never followed (a symlinked glossary is the one exception).
+The contents of string literals, unless you pass --strings.
+In diff-only mode, every file the change did not touch.
+Fits what you already run
+Using Contextive?
+Keep it.
+Contextive teaches the language in your editor; 3D-Linter enforces it at the gate.
+Glossary import is on the roadmap so one file can feed both.
+Using Vale?
+Different job: Vale lints prose style in docs.
+3D-Linter lints domain vocabulary everywhere — identifiers included.
+Using an AI reviewer?
+Also fine.
+It suggests; this gate decides.
+A blocking check must give the same verdict every run — that's the whole design.
+© 2026 GuildMark — deterministic gates, AI advisors.
+GitHub

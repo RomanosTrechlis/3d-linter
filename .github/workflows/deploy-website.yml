@@ -20,6 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A broken site is never published.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - name: Check the site
+        working-directory: cli
+        run: go test -count=1 ./website/
+
       - name: Package the site (static — nothing to build)
         run: |
           mkdir -p deploy
