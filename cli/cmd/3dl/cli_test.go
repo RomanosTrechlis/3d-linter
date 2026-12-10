@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -123,5 +124,84 @@ func TestInitScaffoldsLoadableGlossary(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(gl); string(b) != "# mine\nterms: []\n" {
 		t.Errorf("init overwrote an existing glossary: %q", b)
+	}
+}
+
+// runStderr runs the check and returns what it printed on stderr: the channel
+// glossary warnings use.
+func runStderr(t *testing.T, dir string, o runOpts) string {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "stderr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = f
+	_, runErr := run(dir, o)
+	os.Stderr = old
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	return string(data)
+}
+
+const reservedWarning = `avoid "lambda" is a Python reserved word — it is not flagged in .py files`
+
+// The reserved-word warning (#31) is for languages the repo contains: a .py
+// file makes it appear, a Go-only repo stays silent.
+func TestReservedWordWarningOnlyForPresentLanguages(t *testing.T) {
+	const glossary = "terms:\n  - use: closure\n    avoid: [lambda]\n"
+	py, goOnly := t.TempDir(), t.TempDir()
+	for _, d := range []string{py, goOnly} {
+		put(t, d, ".glossary.yml", glossary)
+		put(t, d, "main.go", "package main\n")
+	}
+	put(t, py, "tool.py", "x = 1\n")
+
+	if got := runStderr(t, py, runOpts{}); !strings.Contains(got, reservedWarning) {
+		t.Errorf("repo with a .py file: stderr %q lacks %q", got, reservedWarning)
+	}
+	if got := runStderr(t, goOnly, runOpts{}); strings.Contains(got, "reserved word") {
+		t.Errorf("Go-only repo: unexpected warning on stderr: %q", got)
+	}
+}
+
+// Two glossaries avoiding the same reserved word warn once.
+func TestReservedWordWarningOnceAcrossGlossaries(t *testing.T) {
+	const glossary = "terms:\n  - use: closure\n    avoid: [lambda]\n"
+	dir := t.TempDir()
+	put(t, dir, ".glossary.yml", glossary)
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, "sub/.glossary.yml", glossary)
+	put(t, dir, "tool.py", "x = 1\n")
+
+	if got := runStderr(t, dir, runOpts{}); strings.Count(got, reservedWarning) != 1 {
+		t.Errorf("want the warning once, got stderr %q", got)
+	}
+}
+
+// Diff-only mode never reads unchanged files, yet their language still counts.
+func TestReservedWordWarningInDiffOnlyMode(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	put(t, dir, ".glossary.yml", "terms:\n  - use: closure\n    avoid: [lambda]\n")
+	put(t, dir, "tool.py", "x = 1\n")
+	put(t, dir, "main.go", "package main\n")
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-qm", "base")
+	put(t, dir, "main.go", "package main\n// changed\n")
+
+	if got := runStderr(t, dir, runOpts{base: "HEAD"}); !strings.Contains(got, reservedWarning) {
+		t.Errorf("diff-only with an unchanged .py file: stderr %q lacks %q", got, reservedWarning)
 	}
 }

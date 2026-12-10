@@ -17,6 +17,9 @@ import (
 type Model struct {
 	Root  string
 	Files []File
+	// Languages is the scan.Language of every file the walk visits, including
+	// files diff-only mode skips reading (non-empty languages only).
+	Languages map[string]bool
 }
 
 // File is one scanned file with its tokens and inline suppressions.
@@ -36,6 +39,9 @@ type Token struct {
 	Line   int    // 1-based
 	Col    int    // 1-based byte column
 	Parent string // for identifier sub-words: the whole identifier's key ("" otherwise)
+	// Affixed: a `_` or `$` touches the word in the source, so it is part of a
+	// longer name than Text shows (lambda_, $class). Single-word tokens only.
+	Affixed bool
 }
 
 // Allow is one inline suppression: `3dl:allow word -- reason` (F7).
@@ -103,7 +109,7 @@ func IsGlossary(name string) bool {
 
 // Walk scans the tree rooted at root and returns the Model.
 func Walk(root string, opt Options) (*Model, error) {
-	m := &Model{Root: root}
+	m := &Model{Root: root, Languages: map[string]bool{}}
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			if path == root {
@@ -127,6 +133,9 @@ func Walk(root string, opt Options) (*Model, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if l := Language(rel); l != "" {
+			m.Languages[l] = true // before Only: unchanged files still count
+		}
 		if opt.Only != nil && !opt.Only(rel) {
 			return nil
 		}
@@ -267,7 +276,8 @@ func tokenize(line string, ln int) []Token {
 		raw := line[loc[0]:loc[1]]
 		words := splitWords(raw)
 		if len(words) == 1 {
-			out = append(out, Token{Text: raw, Key: Key(raw), Line: ln, Col: loc[0] + 1})
+			affixed := loc[0] > 0 && isAffix(line[loc[0]-1]) || loc[1] < len(line) && isAffix(line[loc[1]])
+			out = append(out, Token{Text: raw, Key: Key(raw), Line: ln, Col: loc[0] + 1, Affixed: affixed})
 			continue
 		}
 		compound := Key(raw)
@@ -283,6 +293,9 @@ func tokenize(line string, ln int) []Token {
 	}
 	return out
 }
+
+// isAffix: the identifier characters rawTokenRe leaves off a word's ends.
+func isAffix(c byte) bool { return c == '_' || c == '$' }
 
 // Key normalizes a term or token for matching: lowercase, separators removed.
 // Go lowercases Σ to σ even at a word end, so ς is folded to σ too — otherwise

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -107,6 +108,14 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	model, err := scan.Walk(abs, opt)
 	if err != nil {
 		return engine.Result{}, err
+	}
+	var reserved []string
+	for _, g := range gs {
+		reserved = append(reserved, g.ReservedWarnings(model.Languages)...)
+	}
+	slices.Sort(reserved)
+	for _, w := range slices.Compact(reserved) { // glossaries may avoid the same word
+		fmt.Fprintln(os.Stderr, "3dl: warning:", w)
 	}
 	return engine.Run(model, changed, []engine.Pack{vocab.New(gs)}), nil
 }
