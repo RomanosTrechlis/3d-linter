@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+var fuzzExts = []string{".go", ".md", ".ts", ".py", ".java", ".cs"}
+
 // Long runs stay local: go test ./pkg/scan -run '^$' -fuzz FuzzScanFile -fuzztime 60s
 func FuzzScanFile(f *testing.F) {
 	for _, s := range []string{
@@ -13,20 +15,25 @@ func FuzzScanFile(f *testing.F) {
 		`esc := "a \" user" + 'x' + ` + "`raw`\r\n// don't flag the user's café",
 		"getUserName black-list HTTPServer\nο ΧΡΉΣΤΗΣ getΧρήστης café_naïve",
 		"\"unterminated \\\n'\xff\xfe\x00ü",
+		"a = b'\"\"\"' # '''\n\ufeffr\"\"\"doc\n\"\"\" + f'#' + \"\"\"\n\\\"\"\"",
+		"s = `a ${b}\n` /* ` */ + @\"c\n\"\"\" + \"\"\"\"\n\"\"\" \"\"\"\"",
 	} {
-		f.Add([]byte(s), false, false)
-		f.Add([]byte(s), true, true)
-	}
-	f.Fuzz(func(t *testing.T, data []byte, prose, strs bool) {
-		rel := "x.go"
-		if prose {
-			rel = "x.md"
+		for ext := range fuzzExts {
+			f.Add([]byte(s), uint8(ext), false)
 		}
+		f.Add([]byte(s), uint8(1), true)
+	}
+	f.Fuzz(func(t *testing.T, data []byte, ext uint8, strs bool) {
+		rel := "x" + fuzzExts[int(ext)%len(fuzzExts)]
 		lines := strings.Split(string(data), "\n")
+		mk := masker{lang: Language(rel)}
 		for i, l := range lines {
 			lines[i] = strings.TrimSuffix(l, "\r")
 			if m := maskStrings(lines[i]); len(m) != len(lines[i]) {
 				t.Fatalf("maskStrings(%q) = %q changes the byte length", lines[i], m)
+			}
+			if m := mk.line(lines[i]); len(m) != len(lines[i]) {
+				t.Fatalf("%s masker: %q = %q changes the byte length", rel, lines[i], m)
 			}
 		}
 		file := scanFile(rel, data, Options{Strings: strs})

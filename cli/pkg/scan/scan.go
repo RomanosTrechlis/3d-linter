@@ -170,9 +170,21 @@ var (
 )
 
 func scanFile(rel string, data []byte, opt Options) File {
+	mask := !opt.Strings && !proseExts[strings.ToLower(filepath.Ext(rel))]
+	lines := strings.Split(string(data), "\n")
+	mk := masker{lang: Language(rel)}
+	f := scanLines(rel, lines, &mk, mask)
+	if mk.open != 0 {
+		// A literal still open at end of file is likelier a misread opener than
+		// a real one: mask line by line instead of hiding every later line.
+		f = scanLines(rel, lines, &masker{}, mask)
+	}
+	return f
+}
+
+func scanLines(rel string, lines []string, mk *masker, mask bool) File {
 	f := File{Path: rel}
-	prose := proseExts[strings.ToLower(filepath.Ext(rel))]
-	for i, line := range strings.Split(string(data), "\n") {
+	for i, line := range lines {
 		line = strings.TrimSuffix(line, "\r")
 		ln := i + 1
 
@@ -205,8 +217,8 @@ func scanFile(rel string, data []byte, opt Options) File {
 			line = string(b)
 		}
 
-		if !prose && !opt.Strings {
-			line = maskStrings(line)
+		if mask {
+			line = mk.line(line)
 		}
 		f.Tokens = append(f.Tokens, tokenize(line, ln)...)
 	}
@@ -232,36 +244,6 @@ func cleanReason(s string, followed bool) string {
 		s = strings.TrimSpace(strings.TrimSuffix(s, suf))
 	}
 	return s
-}
-
-// maskStrings blanks the contents of single-line string literals, preserving
-// byte columns. A quote directly after a letter/digit is treated as an
-// apostrophe (don't, user's), not an opener.
-// ponytail: line-local heuristic — multi-line strings pass through; per-language
-// accuracy is F8 (tree-sitter), not more regex.
-func maskStrings(line string) string {
-	b := []byte(line)
-	var q byte
-	for i := 0; i < len(b); i++ {
-		c := b[i]
-		switch {
-		case q == 0:
-			if c == '"' || c == '`' || (c == '\'' && (i == 0 || !isWordByte(b[i-1]))) {
-				q = c
-			}
-		case c == '\\' && q != '`':
-			b[i] = ' '
-			if i+1 < len(b) {
-				b[i+1] = ' '
-				i++
-			}
-		case c == q:
-			q = 0
-		default:
-			b[i] = ' '
-		}
-	}
-	return string(b)
 }
 
 // isWordByte: any non-ASCII byte is part of a multi-byte rune, which in prose is
