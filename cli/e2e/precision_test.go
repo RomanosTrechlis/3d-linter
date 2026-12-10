@@ -126,7 +126,9 @@ func TestPrecision(t *testing.T) {
 func reviewLines(findings []engine.Finding, source func(file string, line int) string) string {
 	var b strings.Builder
 	for _, f := range findings {
-		fmt.Fprintf(&b, "%s:%d:%d\t%s → %s\t%s\n", f.File, f.Line, f.Col, f.Match, f.Use, source(f.File, f.Line))
+		for _, l := range f.Locations {
+			fmt.Fprintf(&b, "%s:%d:%d\t%d:%d\t%s → %s\t%s\n", f.File, f.Line, f.Col, l.Line, l.Col, l.Match, f.Use, source(f.File, l.Line))
+		}
 	}
 	return b.String()
 }

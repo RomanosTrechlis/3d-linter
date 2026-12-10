@@ -15,25 +15,31 @@ Most Terms are ones the project's team could really ship. Three are **probes**, 
 
 ## Reviewed tally
 
-Every Finding at the pinned commits, judged by hand. A false positive (FP) is a line the team behind the glossary would not want changed.
-
-**Unit:** this tally still counts occurrences, one line per Finding, the unit before #36. Since #36 a Finding is one avoid word in one file, and `baseline.json` counts in that unit. #38 re-reviews this tally in the new unit.
+Every Finding at the pinned commits, judged by hand. A Finding is one avoid word in one file, so it is a false positive (FP) only if the team behind the glossary would not want any of its lines changed; otherwise it is a true positive (TP).
 
 | Repo | Term (avoid) | Kind | Findings | TP | FP | FP cause |
 |---|---|---|---:|---:|---:|---|
 | cobra | completion (autocomplete) | realistic | 1 | 1 | 0 | |
-| cobra | argument (param) | realistic | 0 | 0 | 0 | none since #32 masked multi-line strings (was 12: shell/PowerShell code in Go raw strings) |
-| zustand | store (container) | realistic | 16 | 0 | 16 | local DOM variable `container` in tests (12), CSS classes `.code-container` (4) |
+| cobra | argument (param) | realistic | 0 | 0 | 0 | none since #32 masked multi-line strings (was shell/PowerShell code in Go raw strings) |
+| zustand | store (container) | realistic | 2 | 0 | 2 | a local DOM variable `container` in one test file, CSS classes `.code-container` and `.snippet-container` in one stylesheet |
 | zustand | selector (getter) | realistic | 1 | 0 | 1 | JS property getters, a different concept |
-| requests | hook (callback) | realistic | 6 | 2 | 4 | user callback functions in docs (2 fewer since #41 skips `HISTORY.md`); TP: "callback hooks" in models.py (debatable) |
-| requests | transport adapter (transport) | realistic | 0 | 0 | 0 | none since #33 (was 1: the use Term wrapped across two lines) |
-| book | panic (crash) | realistic | 28 | 14 | 14 | crashes that are not panics (UB, aborts, C nulls, servers), `"crash and burn"` sample output |
-| **realistic total** | | | **52** | **17** | **35** | **FP rate 67%** (69% before #41, 75% before #31–#33) |
-| cobra | flag (switch) | probe | 2 | 0 | 2 | Go `switch` in Markdown code fences (was 17 before reserved words, #31, and string masking, #32) |
-| requests | session (client) | probe | 69 | 0 | 69 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings (2 more since #32 scans docstrings, 2 fewer since #41 skips `HISTORY.md`) |
-| book | trait (interface) | probe | 62 | 0 | 62 | API, FFI, ABI, user interface, `LICENSE-APACHE` (2) |
+| requests | hook (callback) | realistic | 2 | 1 | 1 | user callback functions in `advanced.rst`; the TP is "callback hooks" in `models.py` (debatable) |
+| requests | transport adapter (transport) | realistic | 0 | 0 | 0 | none since #33 (was the use Term wrapped across two lines) |
+| book | panic (crash) | realistic | 17 | 7 | 10 | crashes that are not panics: C nulls, servers, UB, aborts, the foreword's memory bugs (9), `"crash and burn"` sample output (1) |
+| **realistic total** | | | **23** | **9** | **14** | **FP rate 61%** |
+| cobra | flag (switch) | probe | 2 | 0 | 2 | Go `switch` in Markdown code fences, in two files |
+| requests | session (client) | probe | 20 | 0 | 20 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings |
+| book | trait (interface) | probe | 32 | 0 | 32 | API, FFI, ABI, user interface, `LICENSE-APACHE` (2) |
 
 `nostarch/` in the Rust book is a print copy of `src/`, so most book Findings appear twice.
+
+**Realistic rate, old unit → new unit:** 67% (35 of 52 occurrences) → 61% (14 of 23 Findings). This is a change of unit, not a precision fix. Precision is measured in the new unit from here on.
+
+### Mixed groups
+
+A mixed group is a Finding with both lines the team would change and lines it would not. It counts as a TP in the table, and under the trade-off rule below each one also counts as one TP lost. There is 1:
+
+- book `nostarch/chapter09.md`, `crash`: line 584 is a TP ("call `panic!` and crash the program"); lines 71 and 86 are FP (`"crash and burn"` as a panic message and its output).
 
 ## Trade-off rule
 
@@ -52,13 +58,14 @@ Clones are cached in your user cache dir (`3dl-precision`; override with `PRECIS
 
 ## Review the Findings
 
-Each run writes `<cache>/<repo>.findings.tsv`, one Finding per line with its source line, and logs the path:
+Each run writes `<cache>/<repo>.findings.tsv` and logs the path. It has one line per location, tab-separated: the Finding's anchor (`file:line:col`), the location's `line:col`, `match → use`, and the source line. Lines with the same anchor and Term are one Finding:
 
 ```
-cobra.go:118:2	switch → flag	switch av.Kind() {
+tests/ssr.test.tsx:47:11	47:11	container → store	const container = document.createElement('div')
+tests/ssr.test.tsx:47:11	48:31	container → store	document.body.appendChild(container)
 ```
 
-For every Finding ask: would the team that wrote this glossary want this line changed? If not, it is a false positive. Group them by cause (keyword, string, third-party name, generic prose…) — a cause that repeats is worth an issue; one-offs are what suppressions are for.
+For every Finding ask: would the team that wrote this glossary want any of these lines changed? If none, it is a false positive; if only some, it is a mixed group, so list it above. Group the false positives by cause (reserved word, string, third-party name, generic prose…) — a cause that repeats is worth an issue; one-offs are what suppressions are for.
 
 ## Update the baseline
 

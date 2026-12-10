@@ -22,6 +22,17 @@ $ cd cli && go build -o 3dl ./cmd/3dl
 
 Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE` (skip discovery, use one file) · `--strings` (also scan string literal contents — off by default).
 
+## Findings and output formats
+
+A Finding is one avoid word of a Term in one file: it covers every line that uses the word, with plurals, sub-words and casing folded in. Its first occurrence is the anchor. Two avoid words in one file are two Findings, and so is one avoid word in two files. Every format shows a Finding once, and the counts count Findings, not lines. In diff-only mode a Finding covers only the changed lines, so its anchor is the first of those.
+
+| `--format` | A Finding is |
+|---|---|
+| `text` (default) | one line at the anchor, `file:line:col: message [vocab]`, then `(also 12, 40)`: its other lines, at most 10, then `…` |
+| `github` | one `::error` annotation on the anchor line, with the same message and list |
+| `json` | one object: `file`, `line`, `col` and `match` are the anchor's, and `locations` holds every occurrence by line then column (`line`, `col`, `match`, plus `note` or `suppress_reason` where set) |
+| `sarif` | one result at the anchor; the other occurrences are `relatedLocations` (all of them), and the message links their lines |
+
 ## As a pre-commit hook
 
 With [pre-commit](https://pre-commit.com), add a local hook to `.pre-commit-config.yaml`. pre-commit builds `3dl` itself (and fetches Go if it is not installed), once, then reuses it; bump the version to update:
@@ -87,7 +98,9 @@ id := profile.user // 3dl:allow user -- passport API field, not ours to rename
 
 Several directives may share a line (`3dl:allow user -- why 3dl:allow client -- why`); each needs its own reason, and they also work inside `/* */` and `<!-- -->`.
 
-Suppressed Findings stay visible: they are counted in every report and carried in SARIF with their justification.
+A directive covers a line, not a whole Finding. The occurrences it does not cover stay in the active Finding, anchored at the first of them; the covered ones make a suppressed Finding of their own.
+
+Suppressed Findings stay visible: they are counted in every report and carried in SARIF with their justification, one suppression entry per distinct reason.
 
 ## What is deliberately skipped
 
