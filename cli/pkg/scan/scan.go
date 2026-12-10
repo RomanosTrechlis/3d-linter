@@ -70,6 +70,10 @@ var skipDirs = map[string]bool{
 // glossary discovery so both walks agree).
 func SkipDir(name string) bool { return skipDirs[name] }
 
+// IsChangelog reports whether the slash path rel names a changelog file.
+// TODO(#41): stub, not implemented yet.
+func IsChangelog(rel string) bool { return false }
+
 var skipExts = map[string]bool{
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".ico": true,
 	".pdf": true, ".zip": true, ".gz": true, ".tar": true, ".jar": true,
