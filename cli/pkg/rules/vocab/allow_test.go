@@ -15,7 +15,7 @@ import (
 
 // checkTree writes files under a temp root, then discovers, scans and checks it.
 // It also returns the root glossary.
-func checkTree(t *testing.T, files map[string]string) (findings, suppressed []engine.Finding, g *Glossary) {
+func checkAllowTree(t *testing.T, files map[string]string) (findings, suppressed []engine.Finding, g *Glossary) {
 	t.Helper()
 	root := t.TempDir()
 	for name, body := range files {
@@ -43,7 +43,9 @@ func checkTree(t *testing.T, files map[string]string) (findings, suppressed []en
 func places(fs []engine.Finding) []string {
 	var s []string
 	for _, f := range fs {
-		s = append(s, fmt.Sprintf("%s:%d:%s", f.File, f.Line, f.Match))
+		for _, l := range f.Locations { // every occurrence, not just the anchor (#36)
+			s = append(s, fmt.Sprintf("%s:%d:%s", f.File, l.Line, l.Match))
+		}
 	}
 	slices.Sort(s)
 	return s
@@ -58,7 +60,7 @@ const hookGlossary = `terms:
 // An avoid word inside an allowed phrase is not a suppression either, whatever
 // the inline 3dl:allow on its line says.
 func TestAllowedPhraseIsNotASuppression(t *testing.T) {
-	findings, suppressed, _ := checkTree(t, map[string]string{
+	findings, suppressed, _ := checkAllowTree(t, map[string]string{
 		".glossary.yml": hookGlossary,
 		"a.go": "// a callback function. 3dl:allow callback -- upstream name\n" +
 			"// a callback function. 3dl:allow callback\n" +
@@ -73,7 +75,7 @@ func TestAllowedPhraseIsNotASuppression(t *testing.T) {
 }
 
 func TestAllowedPhraseKeepsScopes(t *testing.T) {
-	findings, _, _ := checkTree(t, map[string]string{
+	findings, _, _ := checkAllowTree(t, map[string]string{
 		".glossary.yml": `scope:
   exclude: ["gen/**"]
 terms:
@@ -133,7 +135,7 @@ func TestAllowedPhraseDeterministic(t *testing.T) {
 	want := []string{"a.md:2:callback", "b.go:1:callback"}
 	var first []string
 	for i := range 20 {
-		findings, suppressed, g := checkTree(t, files)
+		findings, suppressed, g := checkAllowTree(t, files)
 		if got := places(findings); !slices.Equal(got, want) || len(suppressed) != 0 {
 			t.Fatalf("run %d: findings = %q, suppressed = %+v, want %q only", i, got, suppressed, want)
 		}
@@ -207,14 +209,15 @@ func TestAllowedPhraseUselessWarns(t *testing.T) {
 func TestAllowedPhraseHugeIdentifierIsLinear(t *testing.T) {
 	const words = 60_000
 	start := time.Now()
-	findings, _, _ := checkTree(t, map[string]string{
+	findings, _, _ := checkAllowTree(t, map[string]string{
 		".glossary.yml": hookGlossary,
 		"a.go":          "var " + strings.Repeat("callback_", words) + "x int",
 	})
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("took %v", took)
 	}
-	if len(findings) != words {
-		t.Errorf("findings = %d, want %d", len(findings), words)
+	// One avoid word in one file is one Finding (#36), with every occurrence.
+	if len(findings) != 1 || len(findings[0].Locations) != words {
+		t.Errorf("findings = %d, want 1 with %d locations", len(findings), words)
 	}
 }

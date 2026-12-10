@@ -194,6 +194,12 @@ type hit struct {
 	allow phrases
 }
 
+// groupKey keys a file's Finding: its Term and the avoid word that matched.
+type groupKey struct {
+	term  *Term
+	avoid string
+}
+
 // phrases are one Term's allowed phrases.
 type phrases struct {
 	keys  map[string]bool
@@ -317,7 +323,7 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 		}
 		lang := scan.Language(f.Path)
 		// This file's Findings, by avoid word: index into findings / suppressed.
-		active, allowed := map[hit]int{}, map[hit]int{}
+		active, allowed := map[groupKey]int{}, map[groupKey]int{}
 		for i, tok := range f.Tokens {
 			h, ok := matcher[tok.Key]
 			if !ok || !h.term.Scope.Match(rel) {
@@ -339,15 +345,16 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 				fd.Reason = h.term.Definition
 			}
 			loc := engine.Location{Line: tok.Line, Col: tok.Col, Match: tok.Text}
+			k := groupKey{h.term, h.avoid}
 			switch allow := allowFor(f.Allows, tok); {
 			case allow != nil && allow.Reason != "":
 				loc.Justification = allow.Reason
-				suppressed = merge(suppressed, allowed, h, fd, loc)
+				suppressed = merge(suppressed, allowed, k, fd, loc)
 			case allow != nil:
 				loc.Note = "suppression ignored — a reason is required: 3dl:allow " + allow.Word + " -- why"
-				findings = merge(findings, active, h, fd, loc)
+				findings = merge(findings, active, k, fd, loc)
 			default:
-				findings = merge(findings, active, h, fd, loc)
+				findings = merge(findings, active, k, fd, loc)
 			}
 		}
 	}
@@ -361,11 +368,11 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 
 // merge adds one occurrence to the Finding fs already holds for its avoid word,
 // or appends fd as a new one.
-func merge(fs []engine.Finding, index map[hit]int, h hit, fd engine.Finding, loc engine.Location) []engine.Finding {
-	i, ok := index[h]
+func merge(fs []engine.Finding, index map[groupKey]int, k groupKey, fd engine.Finding, loc engine.Location) []engine.Finding {
+	i, ok := index[k]
 	if !ok {
 		i = len(fs)
-		index[h] = i
+		index[k] = i
 		fs = append(fs, fd)
 	}
 	fs[i].Locations = append(fs[i].Locations, loc)
