@@ -36,7 +36,7 @@ terms:
 # #39: allowed phrases, with the avoid word first, middle and last in them.
   - use: hook
     avoid: [callback]
-    allow: ["Callback Function", "phone callback"]
+    allow: ["Callback Function", "phone callback", "callback-based API", "callback URL", "callback JavaScript function", "callback event-loop"]
   - use: panic
     avoid: [crash]
     allow: ["crash and burn"]

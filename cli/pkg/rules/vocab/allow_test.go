@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
@@ -145,6 +146,57 @@ func TestAllowedPhraseDeterministic(t *testing.T) {
 		}
 		if len(warnings) != 2 || !slices.Equal(warnings, first) {
 			t.Fatalf("run %d: warnings = %q, want the same two every run (first %q)", i, warnings, first)
+		}
+	}
+}
+
+// Phrases that Load accepts but that cannot do what they say.
+func TestAllowedPhraseUselessWarns(t *testing.T) {
+	for _, c := range []struct {
+		name, terms string
+		want        []string // after "<path>: "
+	}{
+		{"an earlier Term lists the avoid word", `
+  - use: hook
+    avoid: [callback]
+  - use: routine
+    avoid: [callback, subroutine]
+    allow: ["callback function", "subroutine library"]
+`, []string{`use "routine": allow "callback function" does nothing: "hook" lists the same avoid word first; move the phrase there`}},
+		{"an earlier Term takes the plural", `
+  - use: hook
+    avoid: [callback]
+  - use: routine
+    avoid: [callbacks]
+    allow: ["callbacks list"]
+`, []string{
+			`use "routine": allow "callbacks list" does nothing: "hook" lists the same avoid word first; move the phrase there`,
+		}},
+		{"the phrase is the avoid word", `
+  - use: hook
+    avoid: [callback, handler]
+    allow: ["call back", "Handlers", "call back function"]
+`, []string{
+			`use "hook": allow "call back" is the avoid word "callback" itself, so every occurrence is allowed`,
+			`use "hook": allow "Handlers" is the avoid word "handler" itself, so every occurrence is allowed`,
+		}},
+	} {
+		path := filepath.Join(t.TempDir(), ".glossary.yml")
+		if err := os.WriteFile(path, []byte("terms:"+c.terms), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		g, err := Load(path, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, w := range g.Warnings {
+			if !strings.Contains(w, "ends in \"s\"") { // the plural-avoid warning
+				got = append(got, strings.TrimPrefix(w, path+": "))
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: warnings = %q, want %q", c.name, got, c.want)
 		}
 	}
 }

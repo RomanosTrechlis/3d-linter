@@ -14,7 +14,13 @@ burn. In the middle: a foreign
 binding interface, then a foreign binding
 interface.
 
+A hyphenated or camelCase name counts as one word: a callback-based API,
+two callback URLs, a callback JavaScript function, the callback event-loop,
+a foreign-binding interface.
+
 Still Findings.
+
+A longer name, then the rest: myCallback URL. <!-- want "Callback" -->
 
 Alone: a callback. <!-- want "callback" -->
 Plural alone: callbacks. <!-- want "callbacks" -->

@@ -426,7 +426,7 @@ go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
       </tr>
       <tr>
         <td><code>allow</code></td>
-        <td>Allowed phrases, such as <code>"user agent"</code>: this term’s avoid words are fine inside them. They match in comments, Markdown and identifiers, with the plural on the last word. <code>3dl</code> warns about a phrase that contains none of the avoid words.</td>
+        <td>Allowed phrases, such as <code>"user agent"</code>: this term’s avoid words are fine inside them. They match in comments, Markdown and identifiers (inside a longer one too) and across a line wrap, with the plural on the last word; markup or a curly apostrophe between the words breaks a phrase. <code>3dl</code> warns about a phrase that has no effect or that is an avoid word itself.</td>
       </tr>
       <tr>
         <td><code>reason</code></td>

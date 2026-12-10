@@ -77,6 +77,7 @@ func Load(path, dir string) (*Glossary, error) {
 	if err := dec.Decode(g); err != nil {
 		return nil, fmt.Errorf("%s: %v", path, err)
 	}
+	index := avoidIndex(g.Terms)
 	for i, t := range g.Terms {
 		if strings.TrimSpace(t.Use) == "" {
 			return nil, fmt.Errorf("%s: terms[%d] is missing `use`", path, i)
@@ -97,30 +98,47 @@ func Load(path, dir string) (*Glossary, error) {
 			}
 		}
 		for _, a := range t.Allow {
-			if !containsAvoid(a, t.Avoid) {
-				g.Warnings = append(g.Warnings, fmt.Sprintf(
-					"%s: use %q: allow %q contains none of its avoid words", path, t.Use, a))
+			if problem := phraseProblem(a, &g.Terms[i], index); problem != "" {
+				g.Warnings = append(g.Warnings, fmt.Sprintf("%s: use %q: allow %q %s", path, t.Use, a, problem))
 			}
 		}
 	}
 	return g, nil
 }
 
-// containsAvoid reports whether some run of the phrase's words is one of the
-// avoid words, plurals included.
-func containsAvoid(phrase string, avoid []string) bool {
+// phraseProblem says why an allowed phrase of t cannot do what it says, or "".
+func phraseProblem(phrase string, t *Term, index map[string]hit) string {
 	words := scan.Words(phrase)
-	for _, w := range avoid {
-		forms := plurals(scan.Key(w))
-		for i := range words {
-			for j := i + 1; j <= len(words); j++ {
-				if slices.Contains(forms, scan.Key(strings.Join(words[i:j], ""))) {
-					return true
+	var live bool   // some run of the words is matched as t's own avoid word
+	var first *Term // the earlier Term that took one of t's avoid words
+	for i := range words {
+		for j := i + 1; j <= len(words); j++ {
+			k := scan.Key(strings.Join(words[i:j], ""))
+			for _, w := range t.Avoid {
+				if !slices.Contains(plurals(scan.Key(w)), k) {
+					continue
+				}
+				if owner := index[k].term; owner == t {
+					live = true
+				} else {
+					first = owner
 				}
 			}
 		}
 	}
-	return false
+	switch {
+	case !live && first == nil:
+		return "contains none of its avoid words"
+	case !live:
+		return fmt.Sprintf("does nothing: %q lists the same avoid word first; move the phrase there", first.Use)
+	}
+	key := scan.Key(strings.Join(words, ""))
+	for _, w := range t.Avoid {
+		if slices.Contains(variants(scan.Key(w)), key) {
+			return fmt.Sprintf("is the avoid word %q itself, so every occurrence is allowed", w)
+		}
+	}
+	return ""
 }
 
 // Discover finds every .glossary.yml under root, skipping the same
@@ -191,6 +209,68 @@ func allowedPhrases(t *Term) phrases {
 	return p
 }
 
+// covers reports whether toks[i] sits in one of the allowed phrases.
+func (p phrases) covers(toks []scan.Token, i int) bool {
+	if partOfRun(p.keys, toks, i, 1, p.words) {
+		return true
+	}
+	// Again with each hyphenated or camelCase name as one word
+	// ("callback-based API", "callback URLs"): its whole token follows its
+	// sub-words. Collect the words joined to this one, p.words-1 each side.
+	j := i
+	for toks[j].Parent != "" {
+		j++
+	}
+	named := wholeName(toks, j)
+	var buf [16]scan.Token // enough for any real phrase, off the heap
+	units := buf[:0]
+	for k, last := j-1, j; k >= 0 && len(units) < p.words-1; k-- {
+		if toks[k].Parent != "" {
+			continue
+		}
+		if !adjacent(&toks[k], &toks[last]) {
+			break
+		}
+		units, last, named = append(units, toks[k]), k, named || wholeName(toks, k)
+	}
+	slices.Reverse(units)
+	at := len(units)
+	units = append(units, toks[j])
+	for k, last := j+1, j; k < len(toks) && len(units) < at+p.words; k++ {
+		if toks[k].Parent != "" {
+			continue
+		}
+		if !adjacent(&toks[last], &toks[k]) {
+			break
+		}
+		units, last, named = append(units, toks[k]), k, named || wholeName(toks, k)
+	}
+	// Without such a name among them, the pass above has seen it all.
+	return named && partOfRun(p.keys, units, at, 1, p.words)
+}
+
+// wholeName reports whether toks[k] is the whole token of the sub-words before it.
+func wholeName(toks []scan.Token, k int) bool {
+	return toks[k].Parent == "" && k > 0 && toks[k-1].Parent != ""
+}
+
+// avoidIndex maps every form of every avoid word to the first Term listing it.
+func avoidIndex(terms []Term) map[string]hit {
+	m := map[string]hit{}
+	for i := range terms {
+		t := &terms[i]
+		allow := allowedPhrases(t)
+		for _, w := range t.Avoid {
+			for _, v := range plurals(scan.Key(w)) {
+				if _, dup := m[v]; !dup {
+					m[v] = hit{term: t, avoid: w, allow: allow}
+				}
+			}
+		}
+	}
+	return m
+}
+
 // Pack implements engine.Pack for the vocabulary rules.
 type Pack struct {
 	glossaries []*Glossary
@@ -202,21 +282,11 @@ type Pack struct {
 func New(gs []*Glossary) *Pack {
 	p := &Pack{glossaries: gs}
 	for _, g := range gs {
-		m := map[string]hit{}
 		uk := map[string]bool{}
-		for i := range g.Terms {
-			t := &g.Terms[i]
+		for _, t := range g.Terms {
 			uk[scan.Key(t.Use)] = true
-			allow := allowedPhrases(t)
-			for _, w := range t.Avoid {
-				for _, v := range plurals(scan.Key(w)) {
-					if _, dup := m[v]; !dup {
-						m[v] = hit{term: t, avoid: w, allow: allow}
-					}
-				}
-			}
 		}
-		p.matchers = append(p.matchers, m)
+		p.matchers = append(p.matchers, avoidIndex(g.Terms))
 		p.useKeys = append(p.useKeys, uk)
 	}
 	return p
@@ -248,7 +318,7 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 			if tok.Parent == "" && !tok.Affixed && scan.IsReserved(lang, tok.Text) {
 				continue
 			}
-			if p.partOfUseTerm(gi, f.Tokens, i) || h.allow.words > 0 && partOfRun(h.allow.keys, f.Tokens, i, 1, h.allow.words) {
+			if p.partOfUseTerm(gi, f.Tokens, i) || h.allow.words > 0 && h.allow.covers(f.Tokens, i) {
 				continue
 			}
 			fd := engine.Finding{
