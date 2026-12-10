@@ -17,3 +17,4 @@ var crashAndRecover int // want "crash"
 
 // A callback function in a comment is allowed too.
 // A callback in a comment is not. want "callback"
+var addCallbackFunction int // allowed phrase inside a longer identifier

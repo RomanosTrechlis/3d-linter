@@ -54,6 +54,7 @@ terms:
   - use: practitioner       # the canonical term
     avoid: [user, customer] # forbidden synonyms, written in singular — exact tokens,
                             # plus trivial plural/case variants (user ≙ Users). Never semantic.
+    allow: ["user agent"]   # allowed phrases: an avoid word is fine inside one
     definition: A person following their daily practice.
     reason: '"user" is too generic and "customer" implies payment'
     scope:                  # optional: narrows where this term applies, inside the glossary's scope
@@ -63,6 +64,8 @@ terms:
 Matching covers identifiers in any language (`camelCase`, `snake_case`, `kebab-case`, `PascalCase` are split into words; compound forms match too, so avoiding `blacklist` also flags `black_list`) and prose in comments and Markdown. <!-- 3dl:allow blacklist -- the docs must name the example -->
 
 Words inside one of your own canonical `use` terms are never flagged: with `use: vice mark` + `avoid: [mark]`, both `viceMark` and prose "vice mark" pass while a bare `mark` still fails.
+
+**Allowed phrases quiet a homonym.** An avoid word can be the right word with the wrong meaning: a team that says `hook` avoids `callback`, yet a "callback function" may just be a function the caller passes in. List such phrases on the Term (`allow: ["callback function"]`) and its avoid words inside them are neither Findings nor suppressions. A phrase can be any length and matches like a multi-word `use` term: in prose on one line or wrapped onto the next, and as an identifier or part of one (`callback_function`, `callbackFunction`, `addCallbackFunction`), case-insensitively, with the plural on its last word only (`callback functions`, not `callbacks function`). It covers only its own Term's avoid words, and `3dl` warns on stderr about a phrase that contains none of them.
 
 **Write avoid words in singular.** `user` also matches `users`, but an avoid word is never reduced: `avoid: [news]` matches `news` only, not the unrelated `new`. When an avoid word ends in `s`, `3dl` prints a warning on stderr (your report on stdout is unaffected). Plural expansion is English-only (`s`/`es`/`ies`); for other languages list the plural forms you want.
 
