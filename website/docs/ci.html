@@ -44,7 +44,7 @@
 <div class="wrap docs">
   <nav class="side" aria-label="Documentation">
     <input type="checkbox" id="docs-menu">
-    <label for="docs-menu">Documentation menu</label>
+    <label for="docs-menu">Show documentation menu</label>
     <ul>
       <li><a href="index.html">Getting started</a></li>
       <li><a href="glossary.html">Writing a glossary</a></li>
@@ -59,6 +59,7 @@
 
   <main id="main">
     <h1>CI integrations</h1>
+    <p class="lead"><code>3dl init</code> writes a GitHub workflow for you (see <a href="index.html">Getting started</a>).</p>
     <p class="or">Or wire the Action directly:</p>
 <pre><code><span class="c-key">on:</span> pull_request
 <span class="c-key">jobs:</span>
@@ -99,7 +100,7 @@
     </div>
     <p class="note">
       No wrapper for your CI yet? The binary already runs there:
-      <code>3dl check --diff "$BASE" --format sarif</code> works in any runner, and the SARIF goes wherever
+      <code class="long">3dl check --diff "$BASE" --format sarif</code> works in any runner, and the SARIF goes wherever
       your platform reads it.
     </p>
     <nav class="pager" aria-label="Previous and next page">
