@@ -169,9 +169,17 @@ func mutate(r *rand.Rand, files map[string]string) map[string]string {
 }
 
 // within reports whether a full scan has a Finding for the same file and Term
-// that covers every location of f.
+// that covers every location of f, Note and Justification included, and whether
+// f's own Note and Justification come from the locations it kept.
 func within(full []engine.Finding, f engine.Finding) bool {
-	return len(f.Locations) > 0 && slices.ContainsFunc(full, func(g engine.Finding) bool {
+	if len(f.Locations) == 0 || f.Justification != f.Locations[0].Justification {
+		return false
+	}
+	note := ""
+	for _, l := range f.Locations {
+		note = cmp.Or(note, l.Note)
+	}
+	return f.Note == note && slices.ContainsFunc(full, func(g engine.Finding) bool {
 		return g.File == f.File && g.Use == f.Use && g.Rule == f.Rule && g.Reason == f.Reason &&
 			!slices.ContainsFunc(f.Locations, func(l engine.Location) bool { return !slices.Contains(g.Locations, l) })
 	})
@@ -274,7 +282,7 @@ func TestInvariantColumnPointsAtMatch(t *testing.T) {
 			writeTree(t, root, files)
 			rep := runJSON(t, root, "check", "--strings")
 			for _, f := range append(rep.Findings, rep.Suppressed...) {
-				if len(f.Locations) == 0 || (engine.Location{Line: f.Line, Col: f.Col, Match: f.Match}) != f.Locations[0] {
+				if len(f.Locations) == 0 || f.Line != f.Locations[0].Line || f.Col != f.Locations[0].Col || f.Match != f.Locations[0].Match {
 					t.Errorf("anchor is not the first location: %+v", f)
 				}
 				lines := strings.Split(files[f.File], "\n")

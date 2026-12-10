@@ -59,7 +59,8 @@
         {
           "line": 6,
           "col": 9,
-          "match": "customer"
+          "match": "customer",
+          "note": "suppression ignored — a reason is required: 3dl:allow customer -- why"
         }
       ]
     },
@@ -124,7 +125,8 @@
         {
           "line": 5,
           "col": 9,
-          "match": "User"
+          "match": "User",
+          "suppress_reason": "passport session API field"
         }
       ]
     }

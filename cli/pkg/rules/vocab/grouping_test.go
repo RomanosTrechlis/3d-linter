@@ -1,6 +1,7 @@
 package vocab
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -41,6 +42,9 @@ func checkTree(t *testing.T, files map[string]string) engine.Result {
 	return engine.Run(m, nil, []engine.Pack{New(gs)})
 }
 
+// position drops the per-line Note and Justification.
+func position(l loc) loc { return at(l.Line, l.Col, l.Match) }
+
 type group struct {
 	File string
 	Locs []loc
@@ -51,10 +55,14 @@ func groups(t *testing.T, fs []engine.Finding) []group {
 	t.Helper()
 	var out []group
 	for _, f := range fs {
-		if len(f.Locations) == 0 || (loc{Line: f.Line, Col: f.Col, Match: f.Match}) != f.Locations[0] {
+		if len(f.Locations) == 0 || at(f.Line, f.Col, f.Match) != position(f.Locations[0]) {
 			t.Errorf("anchor %s:%d:%d %q is not the first of its locations %+v", f.File, f.Line, f.Col, f.Match, f.Locations)
 		}
-		out = append(out, group{f.File, f.Locations})
+		var locs []loc
+		for _, l := range f.Locations {
+			locs = append(locs, position(l))
+		}
+		out = append(out, group{f.File, locs})
 	}
 	return out
 }
@@ -145,6 +153,33 @@ func TestReasonlessAllowBelowTheAnchorKeepsItsNote(t *testing.T) {
 	if len(res.Findings) == 0 || !strings.Contains(res.Findings[0].Note, "a reason is required") {
 		t.Errorf("the ignored suppression is not reported: %+v", res.Findings)
 	}
+}
+
+// Suppressions stay per line: each location keeps its own reason or note.
+func TestEachLocationKeepsItsReasonOrNote(t *testing.T) {
+	res := checkTree(t, map[string]string{"a.go": "x := container // 3dl:allow container -- legacy API\n" +
+		"y := container // 3dl:allow container -- generated name\n" +
+		"z := container // 3dl:allow container\n" +
+		"w := container\n"})
+	var got []string
+	for _, fs := range [][]engine.Finding{res.Findings, res.Suppressed} {
+		for _, f := range fs {
+			for _, l := range f.Locations {
+				got = append(got, fmt.Sprintf("%d %q %t", l.Line, l.Justification, l.Note != ""))
+			}
+		}
+	}
+	want := []string{`3 "" true`, `4 "" false`, `1 "legacy API" false`, `2 "generated name" false`}
+	if !slices.Equal(got, want) {
+		t.Errorf("locations = %q, want %q", got, want)
+	}
+}
+
+// A sub-word and its whole identifier are one occurrence.
+func TestOneLocationPerColumn(t *testing.T) {
+	res := checkTree(t, map[string]string{"a.go": "var containerS, container_s int\n"})
+	equalGroups(t, "findings", res.Findings,
+		group{"a.go", []loc{at(1, 5, "containerS"), at(1, 17, "container_s")}})
 }
 
 // N1: grouping must not leak map order into the output.

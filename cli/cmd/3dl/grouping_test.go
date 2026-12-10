@@ -39,7 +39,8 @@ func TestJSONCarriesLocations(t *testing.T) {
 			"locations": [{"line": 1, "col": 4, "match": "user"}, {"line": 2, "col": 5, "match": "users"}]}],
 		"suppressed": [{"file": "a.go", "line": 3, "col": 6, "match": "user", "use": "practitioner", "rule": "vocab",
 			"suppress_reason": "legacy API field",
-			"locations": [{"line": 3, "col": 6, "match": "user"}, {"line": 4, "col": 6, "match": "user"}]}],
+			"locations": [{"line": 3, "col": 6, "match": "user", "suppress_reason": "legacy API field"},
+				{"line": 4, "col": 6, "match": "user", "suppress_reason": "legacy API field"}]}],
 		"counts": {"findings": 1, "suppressed": 1}
 	}`), &want); err != nil {
 		t.Fatal(err)

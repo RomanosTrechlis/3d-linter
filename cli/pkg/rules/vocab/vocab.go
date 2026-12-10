@@ -213,52 +213,57 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 				continue
 			}
 			fd := engine.Finding{
-				File: f.Path, Line: tok.Line, Col: tok.Col,
-				Match: tok.Text, Use: h.term.Use, Reason: h.term.Reason,
-				Rule:      p.Name(),
-				Locations: []engine.Location{{Line: tok.Line, Col: tok.Col, Match: tok.Text}},
+				File: f.Path, Use: h.term.Use, Reason: h.term.Reason,
+				Rule: p.Name(),
 			}
 			if fd.Reason == "" {
 				fd.Reason = h.term.Definition
 			}
+			loc := engine.Location{Line: tok.Line, Col: tok.Col, Match: tok.Text}
 			switch allow := allowFor(f.Allows, tok); {
 			case allow != nil && allow.Reason != "":
-				fd.Justification = allow.Reason
-				suppressed = merge(suppressed, allowed, h, fd)
+				loc.Justification = allow.Reason
+				suppressed = merge(suppressed, allowed, h, fd, loc)
 			case allow != nil:
-				fd.Note = "suppression ignored — a reason is required: 3dl:allow " + allow.Word + " -- why"
-				findings = merge(findings, active, h, fd)
+				loc.Note = "suppression ignored — a reason is required: 3dl:allow " + allow.Word + " -- why"
+				findings = merge(findings, active, h, fd, loc)
 			default:
-				findings = merge(findings, active, h, fd)
+				findings = merge(findings, active, h, fd, loc)
 			}
 		}
 	}
 	for _, fs := range [][]engine.Finding{findings, suppressed} {
-		for _, f := range fs {
-			slices.SortStableFunc(f.Locations, func(a, b engine.Location) int {
-				return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Col, b.Col))
-			})
+		for i := range fs {
+			finish(&fs[i])
 		}
 	}
 	return findings, suppressed
 }
 
-// merge folds one occurrence into the Finding fs already holds for its avoid
-// word, or appends it as a new one. The earliest occurrence is the anchor, and
-// an ignored-suppression Note from any of them is kept.
-func merge(fs []engine.Finding, index map[hit]int, h hit, fd engine.Finding) []engine.Finding {
+// merge adds one occurrence to the Finding fs already holds for its avoid word,
+// or appends fd as a new one.
+func merge(fs []engine.Finding, index map[hit]int, h hit, fd engine.Finding, loc engine.Location) []engine.Finding {
 	i, ok := index[h]
 	if !ok {
-		index[h] = len(fs)
-		return append(fs, fd)
+		i = len(fs)
+		index[h] = i
+		fs = append(fs, fd)
 	}
-	g := &fs[i]
-	locs, note := append(g.Locations, fd.Locations...), cmp.Or(g.Note, fd.Note)
-	if fd.Line < g.Line || fd.Line == g.Line && fd.Col < g.Col {
-		*g = fd
-	}
-	g.Locations, g.Note = locs, note
+	fs[i].Locations = append(fs[i].Locations, loc)
 	return fs
+}
+
+// finish orders a Finding's locations and derives its own fields from them. A
+// sub-word and its whole identifier (user, userS) start at the same column and
+// are one occurrence: the longer match stays.
+func finish(f *engine.Finding) {
+	slices.SortStableFunc(f.Locations, func(a, b engine.Location) int {
+		return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Col, b.Col), cmp.Compare(len(b.Match), len(a.Match)))
+	})
+	f.Locations = slices.CompactFunc(f.Locations, func(a, b engine.Location) bool {
+		return a.Line == b.Line && a.Col == b.Col
+	})
+	f.FromLocations()
 }
 
 // owner returns the index of the nearest-ancestor glossary for path (F2), or
