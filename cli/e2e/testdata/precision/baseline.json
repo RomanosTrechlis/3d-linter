@@ -2,8 +2,8 @@
   "book": {
     "commit": "c976903459e37407cfa6964530ea3469957b3549",
     "terms": {
-      "panic": 28,
-      "trait": 62
+      "panic": 17,
+      "trait": 32
     }
   },
   "cobra": {
@@ -16,15 +16,15 @@
   "requests": {
     "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
     "terms": {
-      "hook": 8,
-      "session": 71
+      "hook": 2,
+      "session": 20
     }
   },
   "zustand": {
     "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
     "terms": {
       "selector": 1,
-      "store": 16
+      "store": 2
     }
   }
 }
