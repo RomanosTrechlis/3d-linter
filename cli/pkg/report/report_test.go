@@ -69,6 +69,23 @@ func TestSarifShapeAndSuppressions(t *testing.T) {
 	}
 }
 
+// The SARIF schema wants an array of rules, also when nothing was found.
+func TestSarifCleanRunHasEmptyRules(t *testing.T) {
+	out := render(t, "sarif", engine.Result{})
+	if !strings.Contains(out, `"rules": []`) || strings.Contains(out, "null") {
+		t.Errorf("clean run must serialize arrays as []: %s", out)
+	}
+}
+
+// SARIF 3.27.23: suppressions is on every result of a run or on none.
+func TestSarifSuppressionsOnEveryResult(t *testing.T) {
+	f := engine.Finding{File: "a.go", Line: 1, Col: 2, Match: "user", Use: "practitioner", Rule: "vocab"}
+	got := sarifResults(t, engine.Result{Findings: []engine.Finding{f}, Suppressed: []engine.Finding{f}})
+	if got[0].Suppressions == nil || len(got[0].Suppressions) != 0 {
+		t.Errorf("an active result must carry an empty suppressions array, got %#v", got[0].Suppressions)
+	}
+}
+
 func TestJSONEmptyResultUsesArraysNotNull(t *testing.T) {
 	out := render(t, "json", engine.Result{})
 	if strings.Contains(out, "null") {
