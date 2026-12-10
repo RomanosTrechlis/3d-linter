@@ -5,6 +5,7 @@ package e2e
 // failing subtest replays alone: E2E_SEED=<seed> go test ./e2e -run 'Invariant.*/<n>'.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -167,8 +168,17 @@ func mutate(r *rand.Rand, files map[string]string) map[string]string {
 	return change
 }
 
+// within reports whether a full scan has a Finding for the same file and Term
+// that covers every location of f.
+func within(full []engine.Finding, f engine.Finding) bool {
+	return len(f.Locations) > 0 && slices.ContainsFunc(full, func(g engine.Finding) bool {
+		return g.File == f.File && g.Use == f.Use && g.Rule == f.Rule && g.Reason == f.Reason &&
+			!slices.ContainsFunc(f.Locations, func(l engine.Location) bool { return !slices.Contains(g.Locations, l) })
+	})
+}
+
 // 1. Diff-only mode only narrows: every diff-mode Finding (and suppression)
-// is also reported, identically, by a full scan of the same tree.
+// is covered by one from a full scan of the same tree.
 func TestInvariantDiffSubsetOfFull(t *testing.T) {
 	needGit(t)
 	s := seed(t)
@@ -184,12 +194,12 @@ func TestInvariantDiffSubsetOfFull(t *testing.T) {
 			part := runJSON(t, root, "check", "--diff", "HEAD")
 			total += len(part.Findings)
 			for _, f := range part.Findings {
-				if !slices.Contains(full.Findings, f) {
+				if !within(full.Findings, f) {
 					t.Errorf("diff-mode finding missing from full scan: %+v", f)
 				}
 			}
 			for _, f := range part.Suppressed {
-				if !slices.Contains(full.Suppressed, f) {
+				if !within(full.Suppressed, f) {
 					t.Errorf("diff-mode suppression missing from full scan: %+v", f)
 				}
 			}
@@ -251,7 +261,8 @@ func copyDir(t *testing.T, src, dst string) {
 	}
 }
 
-// 3. Every Finding's 1-based byte column points at its match in the source line.
+// 3. Every location's 1-based byte column points at its match in the source
+// line, and the anchor is the first location.
 func TestInvariantColumnPointsAtMatch(t *testing.T) {
 	s := seed(t)
 	total := 0
@@ -263,15 +274,20 @@ func TestInvariantColumnPointsAtMatch(t *testing.T) {
 			writeTree(t, root, files)
 			rep := runJSON(t, root, "check", "--strings")
 			for _, f := range append(rep.Findings, rep.Suppressed...) {
-				total++
-				lines := strings.Split(files[f.File], "\n")
-				if f.Line < 1 || f.Line > len(lines) {
-					t.Errorf("%+v: line out of range", f)
-					continue
+				if len(f.Locations) == 0 || (engine.Location{Line: f.Line, Col: f.Col, Match: f.Match}) != f.Locations[0] {
+					t.Errorf("anchor is not the first location: %+v", f)
 				}
-				line := lines[f.Line-1]
-				if f.Col < 1 || f.Col-1+len(f.Match) > len(line) || line[f.Col-1:f.Col-1+len(f.Match)] != f.Match {
-					t.Errorf("%s:%d:%d: column does not point at %q in %q", f.File, f.Line, f.Col, f.Match, line)
+				lines := strings.Split(files[f.File], "\n")
+				for _, l := range f.Locations {
+					total++
+					if l.Line < 1 || l.Line > len(lines) {
+						t.Errorf("%s %+v: line out of range", f.File, l)
+						continue
+					}
+					line := lines[l.Line-1]
+					if l.Col < 1 || l.Col-1+len(l.Match) > len(line) || line[l.Col-1:l.Col-1+len(l.Match)] != l.Match {
+						t.Errorf("%s:%d:%d: column does not point at %q in %q", f.File, l.Line, l.Col, l.Match, line)
+					}
 				}
 			}
 		})
@@ -281,7 +297,46 @@ func TestInvariantColumnPointsAtMatch(t *testing.T) {
 	}
 }
 
-// 4. Inserting unique lines into committed files makes diff.Changed report
+// 4. At most one Finding (and one suppressed Finding) per avoid word per file,
+// with its locations strictly ordered by line then column.
+func TestInvariantOneFindingPerAvoidWordAndFile(t *testing.T) {
+	s := seed(t)
+	total := 0
+	for n := 0; n < invariantTrees; n++ {
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
+			r := treeRand(t, s, n)
+			root := t.TempDir()
+			writeTree(t, root, randTree(r))
+			rep := runJSON(t, root, "check", "--strings")
+			for _, fs := range [][]engine.Finding{rep.Findings, rep.Suppressed} {
+				seen := map[string]bool{}
+				for _, f := range fs {
+					total++
+					// the invariant glossary: user, client → practitioner; χρήστης → πελάτης
+					word := strings.TrimSuffix(strings.ToLower(f.Match), "s")
+					if f.Use == "πελάτης" {
+						word = "χρήστης"
+					}
+					if k := f.File + " " + word; seen[k] {
+						t.Errorf("%s: a second Finding for %q", f.File, word)
+					} else {
+						seen[k] = true
+					}
+					if !slices.IsSortedFunc(f.Locations, func(a, b engine.Location) int {
+						return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Col, b.Col))
+					}) || len(slices.Compact(slices.Clone(f.Locations))) != len(f.Locations) {
+						t.Errorf("%s: locations out of order or repeated: %+v", f.File, f.Locations)
+					}
+				}
+			}
+		})
+	}
+	if total == 0 {
+		t.Error("generator produced no findings; the property was never exercised")
+	}
+}
+
+// 5. Inserting unique lines into committed files makes diff.Changed report
 // exactly those line numbers. Deleted lines add nothing, untouched files are
 // absent, and an untracked file counts in full, last line included.
 func TestInvariantChangedIsExactlyInserted(t *testing.T) {

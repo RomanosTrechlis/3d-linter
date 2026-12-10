@@ -17,7 +17,7 @@ func (p fakePack) Check(*scan.Model) ([]Finding, []Finding) {
 }
 
 func at(file string, line, col int) Finding {
-	return Finding{File: file, Line: line, Col: col, Match: "m"}
+	return Finding{File: file, Line: line, Col: col, Match: "m", Locations: []Location{{line, col, "m"}}}
 }
 
 func where(fs []Finding) string {

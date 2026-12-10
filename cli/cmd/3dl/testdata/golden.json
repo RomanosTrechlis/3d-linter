@@ -6,15 +6,19 @@
       "col": 1,
       "match": "black_list",
       "use": "avoid list",
-      "rule": "vocab"
-    },
-    {
-      "file": "black_list.py",
-      "line": 1,
-      "col": 33,
-      "match": "blacklist",
-      "use": "avoid list",
-      "rule": "vocab"
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 1,
+          "col": 1,
+          "match": "black_list"
+        },
+        {
+          "line": 1,
+          "col": 33,
+          "match": "blacklist"
+        }
+      ]
     },
     {
       "file": "main.go",
@@ -23,7 +27,19 @@
       "match": "User",
       "use": "practitioner",
       "reason": "too narrow for our domain",
-      "rule": "vocab"
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 3,
+          "col": 7,
+          "match": "User"
+        },
+        {
+          "line": 4,
+          "col": 9,
+          "match": "User"
+        }
+      ]
     },
     {
       "file": "main.go",
@@ -32,26 +48,20 @@
       "match": "customer",
       "use": "practitioner",
       "reason": "too narrow for our domain",
-      "rule": "vocab"
-    },
-    {
-      "file": "main.go",
-      "line": 4,
-      "col": 9,
-      "match": "User",
-      "use": "practitioner",
-      "reason": "too narrow for our domain",
-      "rule": "vocab"
-    },
-    {
-      "file": "main.go",
-      "line": 6,
-      "col": 9,
-      "match": "customer",
-      "use": "practitioner",
-      "reason": "too narrow for our domain",
       "rule": "vocab",
-      "note": "suppression ignored — a reason is required: 3dl:allow customer -- why"
+      "note": "suppression ignored — a reason is required: 3dl:allow customer -- why",
+      "locations": [
+        {
+          "line": 3,
+          "col": 28,
+          "match": "customer"
+        },
+        {
+          "line": 6,
+          "col": 9,
+          "match": "customer"
+        }
+      ]
     },
     {
       "file": "notes.md",
@@ -60,7 +70,14 @@
       "match": "Users",
       "use": "practitioner",
       "reason": "too narrow for our domain",
-      "rule": "vocab"
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 3,
+          "col": 1,
+          "match": "Users"
+        }
+      ]
     },
     {
       "file": "notes.md",
@@ -68,7 +85,14 @@
       "col": 22,
       "match": "diary",
       "use": "journal",
-      "rule": "vocab"
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 3,
+          "col": 22,
+          "match": "diary"
+        }
+      ]
     },
     {
       "file": "sub/svc.go",
@@ -76,7 +100,14 @@
       "col": 8,
       "match": "client",
       "use": "practitioner",
-      "rule": "vocab"
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 3,
+          "col": 8,
+          "match": "client"
+        }
+      ]
     }
   ],
   "suppressed": [
@@ -88,11 +119,18 @@
       "use": "practitioner",
       "reason": "too narrow for our domain",
       "rule": "vocab",
-      "suppress_reason": "passport session API field"
+      "suppress_reason": "passport session API field",
+      "locations": [
+        {
+          "line": 5,
+          "col": 9,
+          "match": "User"
+        }
+      ]
     }
   ],
   "counts": {
-    "findings": 9,
+    "findings": 6,
     "suppressed": 1
   }
 }

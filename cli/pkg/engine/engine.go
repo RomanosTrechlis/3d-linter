@@ -23,6 +23,16 @@ type Finding struct {
 	Rule          string `json:"rule"`
 	Note          string `json:"note,omitempty"`
 	Justification string `json:"suppress_reason,omitempty"` // set on suppressed Findings
+	// Locations are every occurrence the Finding covers, by line then column.
+	// File/Line/Col/Match are the anchor: Locations[0].
+	Locations []Location `json:"locations"`
+}
+
+// Location is one occurrence of a Finding's avoid word.
+type Location struct {
+	Line  int    `json:"line"`
+	Col   int    `json:"col"`
+	Match string `json:"match"`
 }
 
 // Message renders the human-readable message for a Finding.

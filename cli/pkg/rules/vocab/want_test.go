@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
@@ -75,8 +76,13 @@ func TestWantFixtures(t *testing.T) {
 	findings, _ := New(gs).Check(m)
 	got := map[string][]string{}
 	for _, f := range findings {
-		key := fmt.Sprintf("%s:%d", f.File, f.Line)
-		got[key] = append(got[key], f.Match)
+		if len(f.Locations) == 0 || (engine.Location{Line: f.Line, Col: f.Col, Match: f.Match}) != f.Locations[0] {
+			t.Errorf("%s:%d: anchor %q is not the first of its locations %+v", f.File, f.Line, f.Match, f.Locations)
+		}
+		for _, l := range f.Locations {
+			key := fmt.Sprintf("%s:%d", f.File, l.Line)
+			got[key] = append(got[key], l.Match)
+		}
 	}
 
 	keys := map[string]bool{}
