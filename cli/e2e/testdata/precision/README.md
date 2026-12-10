@@ -20,15 +20,15 @@ Every Finding at the pinned commits, judged by hand. A false positive (FP) is a 
 | Repo | Term (avoid) | Kind | Findings | TP | FP | FP cause |
 |---|---|---|---:|---:|---:|---|
 | cobra | completion (autocomplete) | realistic | 1 | 1 | 0 | |
-| cobra | argument (param) | realistic | 12 | 0 | 12 | shell/PowerShell code in Go raw strings (`lastParam`, `param(`) |
+| cobra | argument (param) | realistic | 0 | 0 | 0 | none since #32 masked multi-line strings (was 12: shell/PowerShell code in Go raw strings) |
 | zustand | store (container) | realistic | 16 | 0 | 16 | local DOM variable `container` in tests (12), CSS classes `.code-container` (4) |
 | zustand | selector (getter) | realistic | 1 | 0 | 1 | JS property getters, a different concept |
 | requests | hook (callback) | realistic | 8 | 2 | 6 | user callback functions in docs, changelog history; TP: "callback hooks" in models.py (debatable) |
-| requests | transport adapter (transport) | realistic | 1 | 0 | 1 | the use Term wrapped across two lines |
+| requests | transport adapter (transport) | realistic | 0 | 0 | 0 | none since #33 (was 1: the use Term wrapped across two lines) |
 | book | panic (crash) | realistic | 28 | 14 | 14 | crashes that are not panics (UB, aborts, C nulls, servers), `"crash and burn"` sample output |
-| **realistic total** | | | **67** | **17** | **50** | **FP rate 75%** |
-| cobra | flag (switch) | probe | 17 | 0 | 17 | Go `switch` statements (15), PowerShell `switch` in a raw string (2) |
-| requests | session (client) | probe | 69 | 0 | 69 | `client_cert`, `http.client`, "client error", TLS client certificates |
+| **realistic total** | | | **54** | **17** | **37** | **FP rate 69%** (75% before #31–#33) |
+| cobra | flag (switch) | probe | 2 | 0 | 2 | Go `switch` in Markdown code fences (was 17 before reserved words, #31, and string masking, #32) |
+| requests | session (client) | probe | 71 | 0 | 71 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings (2 more since #32 scans docstrings) |
 | book | trait (interface) | probe | 62 | 0 | 62 | API, FFI, ABI, user interface, `LICENSE-APACHE` (2) |
 
 `nostarch/` in the Rust book is a print copy of `src/`, so most book Findings appear twice.

@@ -9,17 +9,15 @@
   "cobra": {
     "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
     "terms": {
-      "argument": 12,
       "completion": 1,
-      "flag": 17
+      "flag": 2
     }
   },
   "requests": {
     "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
     "terms": {
       "hook": 8,
-      "session": 69,
-      "transport adapter": 1
+      "session": 71
     }
   },
   "zustand": {
