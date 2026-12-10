@@ -11,8 +11,8 @@ import (
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
 )
 
-// Finding is one flagged occurrence (see .glossary.yml): file, line, matched token,
-// the canonical Term, the reason.
+// Finding is one avoid word of a Term in one file (see .glossary.yml): where it
+// occurs, the canonical Term, the reason.
 type Finding struct {
 	File          string `json:"file"`
 	Line          int    `json:"line"`
@@ -61,8 +61,8 @@ type Result struct {
 	Suppressed []Finding `json:"suppressed"`
 }
 
-// Run executes all packs and, when changed is non-nil, keeps only Findings on
-// added/modified lines (F6 diff-only mode).
+// Run executes all packs and, when changed is non-nil, keeps only the locations
+// on added/modified lines (F6 diff-only mode).
 func Run(m *scan.Model, changed diff.LineSet, packs []Pack) Result {
 	var res Result
 	for _, p := range packs {
@@ -81,9 +81,20 @@ func filter(fs []Finding, changed diff.LineSet) []Finding {
 	}
 	var out []Finding
 	for _, f := range fs {
-		if changed[f.File][f.Line] {
-			out = append(out, f)
+		var locs []Location // a new slice: the pack's stays as it was
+		for _, l := range f.Locations {
+			if changed[f.File][l.Line] {
+				locs = append(locs, l)
+			}
 		}
+		if len(locs) == 0 {
+			continue
+		}
+		// shortcut: a new line reusing a name the file already had is still a
+		// Finding (forced reuse); F8 (declaration-aware scanning) is the upgrade.
+		f.Locations = locs
+		f.Line, f.Col, f.Match = locs[0].Line, locs[0].Col, locs[0].Match
+		out = append(out, f)
 	}
 	return out
 }
