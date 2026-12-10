@@ -1,5 +1,6 @@
-# 3d-linter's own domain language (docs/SPEC.md §3), maintained in the
-# tool's own format — the repo eats its own dogfood from day one.
+# 3d-linter's own domain language, maintained in the tool's own format —
+# the repo eats its own dogfood from day one. This file is the single source
+# of truth; docs/SPEC.md §3 points here.
 scope:
   exclude:
     - "docs/**" # the spec must quote forbidden words to define them
@@ -26,3 +27,9 @@ terms:
     reason: plugin implies third-party extensibility, which is not promised
   - use: suppression
     definition: An inline opt-out (3dl:allow) that requires a reason string.
+  - use: reserved word
+    avoid: [keyword]
+    definition: A word a programming language reserves everywhere, so it can never be an identifier (switch, lambda). Never flagged as a bare token in files of that language.
+    reason: users call avoid words "keywords" too
+  - use: diff-only mode
+    definition: Only lines the change introduces are gated (check --diff BASE, check --staged, and what the GitHub Action runs); pre-existing code and third-party references are never flagged. The central false-positive defense. A full scan is the explicit opt-in (check without --diff, or audit).

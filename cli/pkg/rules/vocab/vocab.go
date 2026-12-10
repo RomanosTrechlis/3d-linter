@@ -44,7 +44,7 @@ func anyMatch(patterns []string, rel string) bool {
 	return false
 }
 
-// Term is one canonical concept (spec §3).
+// Term is one canonical concept (see .glossary.yml).
 type Term struct {
 	Use        string   `yaml:"use"`
 	Avoid      []string `yaml:"avoid"`
