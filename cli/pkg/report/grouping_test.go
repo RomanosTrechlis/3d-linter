@@ -100,6 +100,7 @@ func TestGithubEscapingOfAGroup(t *testing.T) {
 }
 
 type loc struct {
+	ID               int
 	PhysicalLocation struct {
 		ArtifactLocation struct{ URI string }
 		Region           struct{ StartLine, StartColumn int }
@@ -123,12 +124,16 @@ func sarifResults(t *testing.T, res engine.Result) []result {
 	return doc.Runs[0].Results
 }
 
-// where renders locations as "uri:line:col" plus the location's own message.
+// where renders locations as "[#id ]uri:line:col" plus the location's own
+// message.
 func where(ls []loc) []string {
 	var out []string
 	for _, l := range ls {
 		p := l.PhysicalLocation
 		s := p.ArtifactLocation.URI + ":" + strconv.Itoa(p.Region.StartLine) + ":" + strconv.Itoa(p.Region.StartColumn)
+		if l.ID != 0 {
+			s = "#" + strconv.Itoa(l.ID) + " " + s
+		}
 		if l.Message.Text != "" {
 			s += " " + l.Message.Text
 		}
@@ -137,31 +142,57 @@ func where(ls []loc) []string {
 	return out
 }
 
-// One result per Finding: the anchor in locations, every other occurrence
-// (unshortened) in relatedLocations, each note on its own location.
+// One result per Finding: the anchor in locations, every other occurrence in
+// relatedLocations with ids 1..n in location order, each note on its own
+// location. Code scanning shows a related location only when the message links
+// to it, so the message ends with the text format's line list as links.
 func TestSarifRelatedLocations(t *testing.T) {
-	f := group(engine.Location{Line: 3, Col: 4}, engine.Location{Line: 3, Col: 9}, engine.Location{Line: 6, Col: 2, Note: note})
+	f := group(engine.Location{Line: 3, Col: 4}, engine.Location{Line: 3, Col: 9},
+		engine.Location{Line: 6, Col: 2, Note: note}, engine.Location{Line: 6, Col: 9, Note: note},
+		engine.Location{Line: 8, Col: 4})
 	long := group(onLines(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)...)
 	anchorNoted := group(engine.Location{Line: 1, Col: 4, Note: note}, engine.Location{Line: 2, Col: 4})
-	got := sarifResults(t, engine.Result{Findings: []engine.Finding{f, long, anchorNoted}})
-	if len(got) != 3 {
+	oneLine := group(engine.Location{Line: 3, Col: 4}, engine.Location{Line: 3, Col: 9})
+	got := sarifResults(t, engine.Result{Findings: []engine.Finding{f, long, anchorNoted, oneLine}})
+	if len(got) != 4 {
 		t.Fatalf("want one result per Finding, got %d", len(got))
 	}
 	if want := []string{"a.go:3:4"}; !reflect.DeepEqual(where(got[0].Locations), want) {
 		t.Errorf("locations = %q, want %q", where(got[0].Locations), want)
 	}
-	if want := []string{"a.go:3:9", "a.go:6:2 " + note}; !reflect.DeepEqual(where(got[0].RelatedLocations), want) {
+	want := []string{"#1 a.go:3:9", "#2 a.go:6:2 " + note, "#3 a.go:6:9 " + note, "#4 a.go:8:4"}
+	if !reflect.DeepEqual(where(got[0].RelatedLocations), want) {
 		t.Errorf("relatedLocations = %q, want %q", where(got[0].RelatedLocations), want)
 	}
-	// The note belongs to line 6, so the result's message does not claim it.
-	if got[0].Message.Text != msg {
-		t.Errorf("message = %q, want %q", got[0].Message.Text, msg)
+	for i, want := range []string{
+		// a line is linked once, to its first occurrence
+		msg + " [line 6: " + note + "] (also [6](2), [8](4))",
+		msg + " (also [2](1), [3](2), [4](3), [5](4), [6](5), [7](6), [8](7), [9](8), [10](9), [11](10), …)",
+		msg + " [" + note + "] (also [2](1))",
+		msg, // nothing to link: no other line
+	} {
+		if got[i].Message.Text != want {
+			t.Errorf("result %d message:\n got %q\nwant %q", i, got[i].Message.Text, want)
+		}
 	}
-	if n := len(got[1].RelatedLocations); n != 12 {
-		t.Errorf("relatedLocations must not be shortened: got %d, want 12", n)
+	if want := []string{"#1 a.go:3:9"}; !reflect.DeepEqual(where(got[3].RelatedLocations), want) {
+		t.Errorf("same line: relatedLocations = %q, want %q", where(got[3].RelatedLocations), want)
 	}
-	if want := msg + " [" + note + "]"; got[2].Message.Text != want {
-		t.Errorf("anchor note: message = %q, want %q", got[2].Message.Text, want)
+}
+
+// The message's line list is shortened; relatedLocations is not. GitHub itself
+// shows at most 100 related locations per result, but the file carries them all.
+func TestSarifRelatedLocationsAreNotCapped(t *testing.T) {
+	var lines []int
+	for l := range 102 {
+		lines = append(lines, l+1)
+	}
+	got := sarifResults(t, engine.Result{Findings: []engine.Finding{group(onLines(lines...)...)}})
+	if n := len(got[0].RelatedLocations); n != 101 {
+		t.Fatalf("relatedLocations = %d, want 101", n)
+	}
+	if last := got[0].RelatedLocations[100]; last.ID != 101 || last.PhysicalLocation.Region.StartLine != 102 {
+		t.Errorf("last related location = %+v", last)
 	}
 }
 
@@ -178,7 +209,10 @@ func TestSarifSuppressedGroup(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want one result, got %d", len(got))
 	}
-	if want := []string{"a.go:2:4", "a.go:3:4", "a.go:4:4"}; !reflect.DeepEqual(where(got[0].RelatedLocations), want) {
+	if want := msg + " (also [2](1), [3](2), [4](3))"; got[0].Message.Text != want {
+		t.Errorf("message = %q, want %q", got[0].Message.Text, want)
+	}
+	if want := []string{"#1 a.go:2:4", "#2 a.go:3:4", "#3 a.go:4:4"}; !reflect.DeepEqual(where(got[0].RelatedLocations), want) {
 		t.Errorf("relatedLocations = %q, want %q", where(got[0].RelatedLocations), want)
 	}
 	var reasons []string
