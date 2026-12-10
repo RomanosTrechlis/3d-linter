@@ -18,3 +18,48 @@ Preview locally: open `index.html`, or `python -m http.server` in this folder.
    pass after edits under `website/`.
 
 The header and footer are the same markup on every page, so a change to either goes into all of them.
+
+## Examples
+
+Every example is input plus its exact outcome, and
+[`cli/website/examples_test.go`](../cli/website/examples_test.go) proves it:
+
+```html
+<figure class="example" data-example="plural">
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<pre data-file="signup.go"><code>var users []string</code></pre>
+<pre data-run="3dl check ." data-exit="1">signup.go:1:5: "users" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+</figure>
+```
+
+The block:
+
+- `data-example` is a name, unique on the page.
+- Every `<pre>` in the figure has either `data-file` or `data-run`. Put the files first, then
+  exactly one `data-run`.
+- `data-file` is a relative path inside the example (subfolders work), each used once.
+- `data-run` starts with `3dl` and is split on spaces: no quotes, pipes or other shell characters.
+- `data-exit` is the exit code: 0 clean, 1 findings, 2 error.
+- Only `<code>` and `<span>` go inside a `<pre>`. Write `<` as `&lt;`.
+- The text counts byte for byte, as a browser shows it: a newline right after `<pre>` is dropped
+  and a final newline is added. So don't indent the content or `</pre>`.
+- Other elements, such as `<div>` or `<figcaption>`, may wrap the `<pre>`s. Figures don't nest.
+- `data-file`, `data-run` and `data-exit` outside such a figure fail the test.
+
+The harness:
+
+- Each example's files go into an empty temp dir, and the command runs there with a `3dl` built
+  from this repo. A `.glossary.yml` is not shared between examples: each one shows its own.
+- stdout and stderr together, and the exit code, must equal the `data-run` text and `data-exit`.
+- There is no git repo, so `--diff` and `--staged` can't be shown yet.
+
+`site.css` draws the file names, the command and the pass or fail label from these attributes, so
+don't type them again in the HTML. To get an example's output, write the block with any output, run
+the test and copy the "actual" lines:
+
+```sh
+cd cli && go test -count=1 ./website/
+```
