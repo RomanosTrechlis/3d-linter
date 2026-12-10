@@ -33,3 +33,17 @@ terms:
     avoid: [lambda]
   - use: kind
     avoid: [class]
+# #39: allowed phrases, with the avoid word first, middle and last in them.
+  - use: hook
+    avoid: [callback]
+    allow: ["Callback Function", "phone callback"]
+  - use: panic
+    avoid: [crash]
+    allow: ["crash and burn"]
+  - use: bridge
+    avoid: [binding]
+    allow: ["foreign binding interface"]
+  # Its phrase allows only its own avoid word, not the hook one next to it.
+  - use: routine
+    avoid: [subroutine]
+    allow: ["callback subroutine"]

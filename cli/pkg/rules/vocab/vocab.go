@@ -48,6 +48,7 @@ func anyMatch(patterns []string, rel string) bool {
 type Term struct {
 	Use        string   `yaml:"use"`
 	Avoid      []string `yaml:"avoid"`
+	Allow      []string `yaml:"allow"` // allowed phrases, never flagged (#39)
 	Definition string   `yaml:"definition"`
 	Reason     string   `yaml:"reason"`
 	Scope      *Scope   `yaml:"scope"`

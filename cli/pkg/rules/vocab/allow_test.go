@@ -1,0 +1,150 @@
+package vocab
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
+)
+
+// checkTree writes files under a temp root, then discovers, scans and checks it.
+// It also returns the root glossary.
+func checkTree(t *testing.T, files map[string]string) (findings, suppressed []engine.Finding, g *Glossary) {
+	t.Helper()
+	root := t.TempDir()
+	for name, body := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gs, err := Discover(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := scan.Walk(root, scan.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings, suppressed = New(gs).Check(m)
+	return findings, suppressed, gs[0]
+}
+
+// places renders Findings as sorted "file:line:match".
+func places(fs []engine.Finding) []string {
+	var s []string
+	for _, f := range fs {
+		s = append(s, fmt.Sprintf("%s:%d:%s", f.File, f.Line, f.Match))
+	}
+	slices.Sort(s)
+	return s
+}
+
+const hookGlossary = `terms:
+  - use: hook
+    avoid: [callback]
+    allow: ["callback function"]
+`
+
+// An avoid word inside an allowed phrase is not a suppression either, whatever
+// the inline 3dl:allow on its line says.
+func TestAllowedPhraseIsNotASuppression(t *testing.T) {
+	findings, suppressed, _ := checkTree(t, map[string]string{
+		".glossary.yml": hookGlossary,
+		"a.go": "// a callback function. 3dl:allow callback -- upstream name\n" +
+			"// a callback function. 3dl:allow callback\n" +
+			"// a callback. 3dl:allow callback -- upstream name\n",
+	})
+	if len(findings) != 0 {
+		t.Errorf("findings = %+v, want none", findings)
+	}
+	if got, want := places(suppressed), []string{"a.go:3:callback"}; !slices.Equal(got, want) {
+		t.Errorf("suppressed = %q, want %q", got, want)
+	}
+}
+
+func TestAllowedPhraseKeepsScopes(t *testing.T) {
+	findings, _, _ := checkTree(t, map[string]string{
+		".glossary.yml": `scope:
+  exclude: ["gen/**"]
+terms:
+  - use: hook
+    avoid: [callback]
+    allow: ["callback function"]
+    scope:
+      include: ["**/*.md"]
+`,
+		"a.md":     "a callback function\na callback\n",
+		"b.go":     "// a callback\n", // outside the Term scope
+		"gen/c.md": "a callback\n",    // outside the glossary scope
+	})
+	if got, want := places(findings), []string{"a.md:2:callback"}; !slices.Equal(got, want) {
+		t.Errorf("findings = %q, want %q", got, want)
+	}
+}
+
+// A phrase with none of its Term's avoid words does nothing, so Load says so.
+// Case and the trivial plurals of the avoid word count; a substring does not.
+func TestAllowedPhraseWithoutAvoidWordWarns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".glossary.yml")
+	body := `terms:
+  - use: hook
+    avoid: [handler, callback]
+    allow: ["Callback Function", "event callbacks", "function pointer", "callbacky function"]
+  - use: panic
+    avoid: [crash]
+    allow: ["crash and burn", "callback function"]
+`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g, err := Load(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, w := range [][2]string{{"hook", "function pointer"}, {"hook", "callbacky function"}, {"panic", "callback function"}} {
+		want = append(want, fmt.Sprintf("%s: use %q: allow %q contains none of its avoid words", path, w[0], w[1]))
+	}
+	if !slices.Equal(g.Warnings, want) {
+		t.Errorf("warnings = %q, want %q", g.Warnings, want)
+	}
+}
+
+func TestAllowedPhraseDeterministic(t *testing.T) {
+	files := map[string]string{
+		".glossary.yml": `terms:
+  - use: hook
+    avoid: [callback]
+    allow: ["callback function", "callback function pointer", "no match", "nor this"]
+`,
+		"a.md": "a callback function pointer\na callback\n",
+		"b.go": "var callbackFunction, callbackCount int\n",
+	}
+	want := []string{"a.md:2:callback", "b.go:1:callback"}
+	var first []string
+	for i := range 20 {
+		findings, suppressed, g := checkTree(t, files)
+		if got := places(findings); !slices.Equal(got, want) || len(suppressed) != 0 {
+			t.Fatalf("run %d: findings = %q, suppressed = %+v, want %q only", i, got, suppressed, want)
+		}
+		// Warnings name a temp path, so compare them without it.
+		var warnings []string
+		for _, w := range g.Warnings {
+			warnings = append(warnings, w[len(g.Path):])
+		}
+		if i == 0 {
+			first = warnings
+		}
+		if len(warnings) != 2 || !slices.Equal(warnings, first) {
+			t.Fatalf("run %d: warnings = %q, want the same two every run (first %q)", i, warnings, first)
+		}
+	}
+}
