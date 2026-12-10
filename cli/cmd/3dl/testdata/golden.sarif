@@ -36,6 +36,19 @@
                 }
               }
             }
+          ],
+          "relatedLocations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "black_list.py"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 33
+                }
+              }
+            }
           ]
         },
         {
@@ -56,13 +69,26 @@
                 }
               }
             }
+          ],
+          "relatedLocations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "main.go"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 9
+                }
+              }
+            }
           ]
         },
         {
           "ruleId": "vocab",
           "level": "error",
           "message": {
-            "text": "\"customer\" is on the avoid list — use \"practitioner\": too narrow for our domain [suppression ignored — a reason is required: 3dl:allow customer -- why]"
+            "text": "\"customer\" is on the avoid list — use \"practitioner\": too narrow for our domain"
           },
           "locations": [
             {
@@ -74,6 +100,22 @@
                   "startLine": 3,
                   "startColumn": 28
                 }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "main.go"
+                },
+                "region": {
+                  "startLine": 6,
+                  "startColumn": 9
+                }
+              },
+              "message": {
+                "text": "suppression ignored — a reason is required: 3dl:allow customer -- why"
               }
             }
           ]
