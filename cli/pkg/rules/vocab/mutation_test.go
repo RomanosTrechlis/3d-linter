@@ -147,7 +147,9 @@ func TestCanonicalUseTermProtectionMore(t *testing.T) {
 	}}})
 	var lines []int
 	for _, f := range findings {
-		lines = append(lines, f.Line)
+		for _, l := range f.Locations {
+			lines = append(lines, l.Line)
+		}
 	}
 	if want := []int{3, 4}; !slices.Equal(lines, want) {
 		t.Errorf("flagged lines = %v, want %v: %+v", lines, want, findings)

@@ -42,26 +42,6 @@
           "ruleId": "vocab",
           "level": "error",
           "message": {
-            "text": "\"blacklist\" is on the avoid list — use \"avoid list\""
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "black_list.py"
-                },
-                "region": {
-                  "startLine": 1,
-                  "startColumn": 33
-                }
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "vocab",
-          "level": "error",
-          "message": {
             "text": "\"User\" is on the avoid list — use \"practitioner\": too narrow for our domain"
           },
           "locations": [
@@ -82,7 +62,7 @@
           "ruleId": "vocab",
           "level": "error",
           "message": {
-            "text": "\"customer\" is on the avoid list — use \"practitioner\": too narrow for our domain"
+            "text": "\"customer\" is on the avoid list — use \"practitioner\": too narrow for our domain [suppression ignored — a reason is required: 3dl:allow customer -- why]"
           },
           "locations": [
             {
@@ -93,46 +73,6 @@
                 "region": {
                   "startLine": 3,
                   "startColumn": 28
-                }
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "vocab",
-          "level": "error",
-          "message": {
-            "text": "\"User\" is on the avoid list — use \"practitioner\": too narrow for our domain"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "main.go"
-                },
-                "region": {
-                  "startLine": 4,
-                  "startColumn": 9
-                }
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "vocab",
-          "level": "error",
-          "message": {
-            "text": "\"customer\" is on the avoid list — use \"practitioner\": too narrow for our domain [suppression ignored — a reason is required: 3dl:allow customer -- why]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "main.go"
-                },
-                "region": {
-                  "startLine": 6,
-                  "startColumn": 9
                 }
               }
             }

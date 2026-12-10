@@ -100,7 +100,7 @@ func prOrigin(t *testing.T, baseMovesOn bool) string {
 	}
 
 	git(t, work, "checkout", "-q", "-b", "feature/greet")
-	writeTree(t, work, map[string]string{"pr.go": "// the user\nx := \"user\"\n"})
+	writeTree(t, work, map[string]string{"pr.go": "// the user\n", "str.go": "x := \"user\"\n"})
 	git(t, work, "add", "-A")
 	git(t, work, "commit", "-qm", "pr")
 	// More PR commits, so a shallow branch checkout needs more than one
@@ -203,7 +203,7 @@ func TestActionGate(t *testing.T) {
 
 	const (
 		prLine      = "::error file=pr.go,line=1,"
-		prString    = "::error file=pr.go,line=2,"
+		prString    = "::error file=str.go,line=1,"
 		oldLine     = "::error file=old.go,"
 		laterLine   = "::error file=later.go,"
 		baseBranch  = "release/1.x"
