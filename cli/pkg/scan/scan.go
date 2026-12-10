@@ -276,6 +276,17 @@ func tokenize(line string, ln int) []Token {
 	return out
 }
 
+// Words splits s into the words the scanner reads in it, identifiers split.
+func Words(s string) []string {
+	var out []string
+	for _, raw := range rawTokenRe.FindAllString(s, -1) {
+		for _, w := range splitWords(raw) {
+			out = append(out, raw[w.start:w.end])
+		}
+	}
+	return out
+}
+
 // isAffix: the identifier characters rawTokenRe leaves off a word's ends.
 func isAffix(c byte) bool { return c == '_' || c == '$' }
 

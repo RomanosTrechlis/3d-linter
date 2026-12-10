@@ -49,6 +49,7 @@ func anyMatch(patterns []string, rel string) bool {
 type Term struct {
 	Use        string   `yaml:"use"`
 	Avoid      []string `yaml:"avoid"`
+	Allow      []string `yaml:"allow"` // allowed phrases, never flagged (#39)
 	Definition string   `yaml:"definition"`
 	Reason     string   `yaml:"reason"`
 	Scope      *Scope   `yaml:"scope"`
@@ -77,6 +78,7 @@ func Load(path, dir string) (*Glossary, error) {
 	if err := dec.Decode(g); err != nil {
 		return nil, fmt.Errorf("%s: %v", path, err)
 	}
+	index := avoidIndex(g.Terms)
 	for i, t := range g.Terms {
 		if strings.TrimSpace(t.Use) == "" {
 			return nil, fmt.Errorf("%s: terms[%d] is missing `use`", path, i)
@@ -96,8 +98,48 @@ func Load(path, dir string) (*Glossary, error) {
 					path, w, strings.Join(strings.Fields(w), "_"), k))
 			}
 		}
+		for _, a := range t.Allow {
+			if problem := phraseProblem(a, &g.Terms[i], index); problem != "" {
+				g.Warnings = append(g.Warnings, fmt.Sprintf("%s: use %q: allow %q %s", path, t.Use, a, problem))
+			}
+		}
 	}
 	return g, nil
+}
+
+// phraseProblem says why an allowed phrase of t cannot do what it says, or "".
+func phraseProblem(phrase string, t *Term, index map[string]hit) string {
+	words := scan.Words(phrase)
+	var live bool   // some run of the words is matched as t's own avoid word
+	var first *Term // the earlier Term that took one of t's avoid words
+	for i := range words {
+		for j := i + 1; j <= len(words); j++ {
+			k := scan.Key(strings.Join(words[i:j], ""))
+			for _, w := range t.Avoid {
+				if !slices.Contains(plurals(scan.Key(w)), k) {
+					continue
+				}
+				if owner := index[k].term; owner == t {
+					live = true
+				} else {
+					first = owner
+				}
+			}
+		}
+	}
+	switch {
+	case !live && first == nil:
+		return "contains none of its avoid words"
+	case !live:
+		return fmt.Sprintf("does nothing: %q lists the same avoid word first; move the phrase there", first.Use)
+	}
+	key := scan.Key(strings.Join(words, ""))
+	for _, w := range t.Avoid {
+		if slices.Contains(variants(scan.Key(w)), key) {
+			return fmt.Sprintf("is the avoid word %q itself, so every occurrence is allowed", w)
+		}
+	}
+	return ""
 }
 
 // Discover finds every .glossary.yml under root, skipping the same
@@ -149,6 +191,92 @@ func Discover(root string) ([]*Glossary, error) {
 type hit struct {
 	term  *Term
 	avoid string
+	allow phrases
+}
+
+// phrases are one Term's allowed phrases.
+type phrases struct {
+	keys  map[string]bool
+	words int // length of the longest, in words
+	size  int // length of the longest key, in bytes
+}
+
+func allowedPhrases(t *Term) phrases {
+	p := phrases{keys: map[string]bool{}}
+	for _, a := range t.Allow {
+		words := scan.Words(a)
+		key := scan.Key(strings.Join(words, ""))
+		p.keys[key] = true
+		p.words, p.size = max(p.words, len(words)), max(p.size, len(key))
+	}
+	return p
+}
+
+// covers reports whether toks[i] sits in one of the allowed phrases.
+func (p phrases) covers(toks []scan.Token, i int) bool {
+	if partOfRun(p.keys, toks, i, 1, p.words) {
+		return true
+	}
+	// A name longer than any phrase or its plural cannot be part of one, and
+	// walking to its end for every hit in it would be quadratic.
+	if len(toks[i].Parent) > p.size+2 {
+		return false
+	}
+	// Again with each hyphenated or camelCase name as one word
+	// ("callback-based API", "callback URLs"): its whole token follows its
+	// sub-words. Collect the words joined to this one, p.words-1 each side.
+	j := i
+	for toks[j].Parent != "" {
+		j++
+	}
+	named := wholeName(toks, j)
+	var buf [16]scan.Token // enough for any real phrase, off the heap
+	units := buf[:0]
+	for k, last := j-1, j; k >= 0 && len(units) < p.words-1; k-- {
+		if toks[k].Parent != "" {
+			continue
+		}
+		if !adjacent(&toks[k], &toks[last]) {
+			break
+		}
+		units, last, named = append(units, toks[k]), k, named || wholeName(toks, k)
+	}
+	slices.Reverse(units)
+	at := len(units)
+	units = append(units, toks[j])
+	for k, last := j+1, j; k < len(toks) && len(units) < at+p.words; k++ {
+		if toks[k].Parent != "" {
+			continue
+		}
+		if !adjacent(&toks[last], &toks[k]) {
+			break
+		}
+		units, last, named = append(units, toks[k]), k, named || wholeName(toks, k)
+	}
+	// Without such a name among them, the pass above has seen it all.
+	return named && partOfRun(p.keys, units, at, 1, p.words)
+}
+
+// wholeName reports whether toks[k] is the whole token of the sub-words before it.
+func wholeName(toks []scan.Token, k int) bool {
+	return toks[k].Parent == "" && k > 0 && toks[k-1].Parent != ""
+}
+
+// avoidIndex maps every form of every avoid word to the first Term listing it.
+func avoidIndex(terms []Term) map[string]hit {
+	m := map[string]hit{}
+	for i := range terms {
+		t := &terms[i]
+		allow := allowedPhrases(t)
+		for _, w := range t.Avoid {
+			for _, v := range plurals(scan.Key(w)) {
+				if _, dup := m[v]; !dup {
+					m[v] = hit{term: t, avoid: w, allow: allow}
+				}
+			}
+		}
+	}
+	return m
 }
 
 // Pack implements engine.Pack for the vocabulary rules.
@@ -162,20 +290,11 @@ type Pack struct {
 func New(gs []*Glossary) *Pack {
 	p := &Pack{glossaries: gs}
 	for _, g := range gs {
-		m := map[string]hit{}
 		uk := map[string]bool{}
-		for i := range g.Terms {
-			t := &g.Terms[i]
+		for _, t := range g.Terms {
 			uk[scan.Key(t.Use)] = true
-			for _, w := range t.Avoid {
-				for _, v := range plurals(scan.Key(w)) {
-					if _, dup := m[v]; !dup {
-						m[v] = hit{term: t, avoid: w}
-					}
-				}
-			}
 		}
-		p.matchers = append(p.matchers, m)
+		p.matchers = append(p.matchers, avoidIndex(g.Terms))
 		p.useKeys = append(p.useKeys, uk)
 	}
 	return p
@@ -209,7 +328,7 @@ func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 			if tok.Parent == "" && !tok.Affixed && scan.IsReserved(lang, tok.Text) {
 				continue
 			}
-			if p.partOfUseTerm(gi, f.Tokens, i) {
+			if p.partOfUseTerm(gi, f.Tokens, i) || h.allow.words > 0 && h.allow.covers(f.Tokens, i) {
 				continue
 			}
 			fd := engine.Finding{
@@ -291,49 +410,56 @@ func relTo(dir, path string) string {
 // pass while a bare "mark" still fails.
 // ponytail: exact identifier + adjacent word pairs only; 3+-word prose terms
 // wait for real demand.
-// shortcut: a wrap pairs only the last token of line N with the first of line
-// N+1 (two-word Terms, no identifier sub-words). Only a line with no tokens
-// breaks the pair (blank, bare code fence, table separator row); punctuation,
-// list and table markers and sentence ends do not. In code, a single-word
-// identifier has no Parent either, so `return transport` above `adapter = …`
-// pairs too. Upgrade when a real Finding is lost this way.
 func (p *Pack) partOfUseTerm(gi int, toks []scan.Token, i int) bool {
-	uk := p.useKeys[gi]
-	tok := toks[i]
-	// The whole identifier is a canonical term (addViceMark handled below).
-	if tok.Parent != "" && uk[tok.Parent] {
+	return partOfRun(p.useKeys[gi], toks, i, 2, 2)
+}
+
+// partOfRun reports whether toks[i] sits in a whole identifier, or in a run of
+// minWords to maxWords adjacent words, whose joined key is one of keys (or a
+// singular or plural of one).
+// shortcut: a wrap joins the last token of line N with the first of line N+1
+// (no identifier sub-words). Only a line with no tokens breaks the run (blank,
+// bare code fence, table separator row); punctuation, list and table markers
+// and sentence ends do not. In code, a single-word identifier has no Parent
+// either, so `return transport` above `adapter = …` joins too. Upgrade when a
+// real Finding is lost this way.
+func partOfRun(keys map[string]bool, toks []scan.Token, i, minWords, maxWords int) bool {
+	// The whole identifier is the term (addViceMark is handled below).
+	if parent := toks[i].Parent; parent != "" && keys[parent] {
 		return true
 	}
-	// Pairs: an adjacent sibling word — same identifier (gap 0–1 across a
-	// case/-/_ boundary), same prose line (gap 1, the space), or prose
-	// wrapped onto the very next line.
-	for _, j := range []int{i - 1, i + 1} {
-		if j < 0 || j >= len(toks) {
-			continue
-		}
-		n := toks[j]
-		first, second := n, tok
-		if j > i {
-			first, second = tok, n
-		}
-		switch second.Line - first.Line {
-		case 0:
-			gap := second.Col - (first.Col + len(first.Text))
-			if n.Parent != tok.Parent || gap < 0 || gap > 1 {
+	first := i
+	for first > 0 && i-first+1 < maxWords && adjacent(&toks[first-1], &toks[first]) {
+		first--
+	}
+	// Leftmost start first: most use Terms flag their last word.
+	for a := first; a <= i; a++ {
+		joined := ""
+		for b := a; b < len(toks) && b-a < maxWords && (b == a || adjacent(&toks[b-1], &toks[b])); b++ {
+			joined += toks[b].Key
+			if b < i || b-a+1 < minWords {
 				continue
 			}
-		case 1:
-			if n.Parent != "" || tok.Parent != "" {
-				continue
-			}
-		default:
-			continue
-		}
-		for _, v := range variants(first.Key + second.Key) {
-			if uk[v] {
-				return true
+			for _, v := range variants(joined) {
+				if keys[v] {
+					return true
+				}
 			}
 		}
+	}
+	return false
+}
+
+// adjacent reports whether next is the word right after tok: in the same
+// identifier (gap 0–1 across a case/-/_ boundary), on the same prose line
+// (gap 1, the space), or prose wrapped onto the very next line.
+func adjacent(tok, next *scan.Token) bool {
+	switch next.Line - tok.Line {
+	case 0:
+		gap := next.Col - (tok.Col + len(tok.Text))
+		return tok.Parent == next.Parent && gap >= 0 && gap <= 1
+	case 1:
+		return tok.Parent == "" && next.Parent == ""
 	}
 	return false
 }
