@@ -69,6 +69,9 @@ func TestTextAndGithubListOtherLines(t *testing.T) {
 			[]engine.Location{{Line: 3, Col: 4, Note: note}, {Line: 3, Col: 9, Note: note}, {Line: 6, Col: 4, Note: note}, {Line: 8, Col: 4, Note: note}},
 			" [" + note + "] [line 6: " + note + "] [line 8: " + note + "]", " (also 6, 8)",
 		},
+		{"a note on a later occurrence of the anchor's line",
+			[]engine.Location{{Line: 3, Col: 4}, {Line: 3, Col: 9, Note: note}},
+			" [" + note + "]", ""},
 		{"a noted line past the limit is still named", noted,
 			" [line 14: " + note + "]", " (also 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, …)"},
 	} {

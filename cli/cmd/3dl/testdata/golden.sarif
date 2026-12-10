@@ -50,7 +50,8 @@
                 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         },
         {
           "ruleId": "vocab",
@@ -84,7 +85,8 @@
                 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         },
         {
           "ruleId": "vocab",
@@ -121,7 +123,8 @@
                 "text": "suppression ignored — a reason is required: 3dl:allow customer -- why"
               }
             }
-          ]
+          ],
+          "suppressions": []
         },
         {
           "ruleId": "vocab",
@@ -141,7 +144,8 @@
                 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         },
         {
           "ruleId": "vocab",
@@ -161,7 +165,8 @@
                 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         },
         {
           "ruleId": "vocab",
@@ -181,7 +186,8 @@
                 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         },
         {
           "ruleId": "vocab",

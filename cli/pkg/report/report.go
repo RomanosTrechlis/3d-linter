@@ -4,6 +4,7 @@
 package report
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -44,12 +45,17 @@ func summary(res engine.Result) string {
 // maxListed bounds the other lines a Finding's "(also …)" list names.
 const maxListed = 10
 
-// grouped renders a Finding once: its message, with the anchor's note and then
+// grouped renders a Finding once: its message, with the anchor line's note and then
 // each other line's, and the list of the lines besides the anchor's, each once.
 // item formats one listed line, whose first occurrence is Locations[i].
 func grouped(f engine.Finding, item func(line, i int) string) (msg, also string) {
 	if len(f.Locations) > 0 {
-		f.Note = f.Locations[0].Note // a copy: f.Note may be another line's
+		f.Note = "" // a copy: f.Note may be another line's
+		for _, l := range f.Locations {
+			if l.Line == f.Line {
+				f.Note = cmp.Or(f.Note, l.Note)
+			}
+		}
 	}
 	msg = f.Message()
 	var items []string
@@ -143,7 +149,7 @@ type sarifResult struct {
 	Locations []sarifLocation `json:"locations"`
 	// Uncapped, though GitHub shows at most 100 per result.
 	RelatedLocations []sarifLocation    `json:"relatedLocations,omitempty"`
-	Suppressions     []sarifSuppression `json:"suppressions,omitempty"`
+	Suppressions     []sarifSuppression `json:"suppressions"` // [] if none: SARIF wants it on every result or no result
 }
 type sarifLocation struct {
 	ID               int `json:"id,omitempty"` // what a message link points at
@@ -196,7 +202,7 @@ func sarif(w io.Writer, res engine.Result) error {
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Version: "2.1.0",
 		Runs: []sarifRun{{
-			Tool:    sarifTool{Driver: sarifDriver{Name: "3dl", InformationURI: "https://github.com/RomanosTrechlis/3d-linter"}},
+			Tool:    sarifTool{Driver: sarifDriver{Name: "3dl", InformationURI: "https://github.com/RomanosTrechlis/3d-linter", Rules: []sarifRule{}}},
 			Results: []sarifResult{},
 		}},
 	}
@@ -231,7 +237,7 @@ func sarif(w io.Writer, res engine.Result) error {
 		log.Runs[0].Results = append(log.Runs[0].Results, r)
 	}
 	for _, f := range res.Findings {
-		add(f, nil)
+		add(f, []sarifSuppression{})
 	}
 	for _, f := range res.Suppressed {
 		add(f, suppressions(f))
