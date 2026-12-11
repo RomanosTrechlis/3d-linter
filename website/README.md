@@ -40,7 +40,13 @@ The block:
 - `data-example` is a name, unique on the page.
 - Every `<pre>` in the figure has either `data-file` or `data-run`. Put the files first, then
   exactly one `data-run`.
-- `data-file` is a relative path inside the example (subfolders work), each used once.
+- `data-file` is a relative path inside the example (subfolders work), each used once, or twice as
+  said under `data-git`.
+- `data-git`, on a `data-file` `<pre>` only, makes the example a git repo, for `--diff` and
+  `--staged`. `data-git="base"` is committed in a first commit tagged `base`; `data-git="staged"` is
+  written after that commit and `git add`ed; a file without `data-git` is written last and stays
+  uncommitted. To change an existing file, give it twice: once as `base` and once after (staged or
+  uncommitted).
 - `data-run` starts with `3dl` and is split on spaces: no quotes, pipes or other shell characters.
 - `data-exit` is the exit code: 0 clean, 1 findings, 2 error.
 - Only `<code>` and `<span>` go inside a `<pre>`. Write `<` as `&lt;`.
@@ -57,7 +63,8 @@ The harness:
 - Each example's files go into an empty temp dir, and the command runs there with a `3dl` built
   from this repo. A `.glossary.yml` is not shared between examples: each one shows its own.
 - stdout and stderr together, and the exit code, must equal the `data-run` text and `data-exit`.
-- There is no git repo, so `--diff` and `--staged` can't be shown yet.
+- There is no git repo unless a file has `data-git`. With one, `--diff base` compares with the
+  `base` commit. Git reads no global or system config.
 - `3dl --version` can't be an example: what it prints changes with each commit.
 
 `site.css` draws the file names, the command and the pass or fail label from these attributes, so

@@ -10,6 +10,8 @@ package website
 //
 // The files go into an empty temp dir, the command runs there with a 3dl built from this
 // module, and stdout and stderr together must equal the data-run text, byte for byte.
+// data-git on a file makes the dir a git repo (#60): "base" is committed and tagged base,
+// "staged" is added after that commit, and a file without data-git stays uncommitted.
 
 import (
 	"bytes"
@@ -24,6 +26,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/diff"
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/report"
 )
@@ -35,7 +38,7 @@ var bin string // the 3dl under test, built once in TestMain
 func TestMain(m *testing.M) {
 	// go test reuses a pass while the test binary is unchanged, and the linker drops unused
 	// code: link what 3dl prints into it, so that a change there runs the examples again.
-	runtime.KeepAlive([]any{engine.Run, report.Render})
+	runtime.KeepAlive([]any{engine.Run, report.Render, diff.Changed, diff.Staged})
 	dir, err := os.MkdirTemp("", "3dl-site")
 	if err != nil {
 		fmt.Println(err)
@@ -55,11 +58,12 @@ func TestMain(m *testing.M) {
 }
 
 type example struct {
-	page, name string
-	files      map[string]string
-	args       []string // after "3dl"
-	exit       int
-	output     string
+	page, name   string
+	files        map[string]string // written to the working tree last, uncommitted
+	base, staged map[string]string // data-git: committed as base, added to the index
+	args         []string          // after "3dl"
+	exit         int
+	output       string
 }
 
 // pageExamples reads the examples under doc, and says what is wrong with the blocks that
@@ -87,7 +91,7 @@ func pageExamples(page string, doc *node) (out []example, problems []error) {
 		}
 		out = append(out, e)
 	}
-	for _, attr := range []string{"data-example", "data-file", "data-run", "data-exit"} {
+	for _, attr := range []string{"data-example", "data-file", "data-git", "data-run", "data-exit"} {
 		for _, n := range doc.withAttr(attr) {
 			if !checked[n] {
 				problems = append(problems, fmt.Errorf(`%s: <%s %s=%q> is not part of a <figure class="example"> or its <pre>, so nothing checks it`,
@@ -99,29 +103,46 @@ func pageExamples(page string, doc *node) (out []example, problems []error) {
 }
 
 func parseExample(page string, fig *node) (example, error) {
-	e := example{page: page, name: fig.attr["data-example"], files: map[string]string{}}
+	e := example{page: page, name: fig.attr["data-example"],
+		files: map[string]string{}, base: map[string]string{}, staged: map[string]string{}}
 	if e.name == "" {
 		return e, errors.New("no data-example name")
 	}
 	runs := 0
+	onBase, after := map[string]bool{}, map[string]bool{} // a file may be in each once
 	for _, pre := range fig.all("pre") {
 		file, isFile := pre.attr["data-file"]
 		command, isRun := pre.attr["data-run"]
 		if isFile == isRun {
 			return e, errors.New("every <pre> needs data-file or data-run, one of the two")
 		}
+		git, hasGit := pre.attr["data-git"]
+		if hasGit && !isFile {
+			return e, errors.New("data-git belongs on a <pre data-file>")
+		}
 		text, err := preText(pre)
 		if err != nil {
 			return e, err
 		}
 		if isFile {
-			if _, ok := e.files[file]; ok {
+			files, seen := e.files, after
+			switch {
+			case !hasGit:
+			case git == "base":
+				files, seen = e.base, onBase
+			case git == "staged":
+				files = e.staged
+			default:
+				return e, fmt.Errorf(`data-git=%q is not "base" or "staged"`, git)
+			}
+			if seen[file] {
 				return e, fmt.Errorf("file %q is there twice", file)
 			}
+			seen[file] = true
 			if !filepath.IsLocal(file) {
 				return e, fmt.Errorf("file %q is not a path inside the example", file)
 			}
-			e.files[file] = text
+			files[file] = text
 			continue
 		}
 		runs++
@@ -172,23 +193,41 @@ func preText(pre *node) (string, error) {
 }
 
 // runExample returns what a terminal would show, and the exit code.
-// shortcut: no git repo is set up, so --diff and --staged cannot be shown; init one here
-// when an example needs them.
 func runExample(t *testing.T, e example) (string, int) {
 	t.Helper()
 	dir := t.TempDir()
-	for name, body := range e.files {
-		p := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
+	env := gitEnv()
+	write := func(files map[string]string) {
+		for name, body := range files {
+			p := filepath.Join(dir, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	git := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir, cmd.Env = dir, env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	write(e.base)
+	if len(e.base)+len(e.staged) > 0 {
+		git("init", "-q")
+		git("add", "-A", "-f")
+		git("-c", "user.name=3dl", "-c", "user.email=3dl@example.invalid", "commit", "-q", "--allow-empty", "-m", "base")
+		git("tag", "base")
+		write(e.staged)
+		git("add", "-A", "-f")
+	}
+	write(e.files)
 	var out bytes.Buffer
 	cmd := exec.Command(bin, e.args...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, env, &out, &out
 	err := cmd.Run()
 	var exit *exec.ExitError
 	switch {
@@ -198,6 +237,14 @@ func runExample(t *testing.T, e example) (string, int) {
 		t.Fatal(err)
 	}
 	return out.String(), 0
+}
+
+// gitEnv is the environment without the machine's git settings: no global or system config,
+// ignore or attributes file, and no GIT_DIR or index from a hook that runs the tests.
+func gitEnv() []string {
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
+	return append(env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_ATTR_NOSYSTEM=1", "XDG_CONFIG_HOME="+os.DevNull)
 }
 
 // drift is empty when the page says what 3dl did, and otherwise shows where they differ.
