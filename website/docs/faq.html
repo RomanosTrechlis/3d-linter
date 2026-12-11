@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAQ and troubleshooting — 3D-Linter</title>
-<meta name="description" content="How 3D-Linter fits next to Contextive, Vale and AI reviewers.">
+<meta name="description" content="Why a line was or was not flagged, homonyms, rollout, monorepos, speed and privacy.">
 <link rel="icon" type="image/svg+xml" href="../logo.svg">
 <link rel="stylesheet" href="../site.css">
 <!-- Umami: self-hosted, cookieless analytics -->
@@ -59,6 +59,199 @@
 
   <main id="main">
     <h1>FAQ and troubleshooting</h1>
+    <h2 class="sub">Why was this line flagged?</h2>
+    <p class="note">
+      Names are split into words, so an avoid word inside <code>userId</code> counts. English plurals and
+      any casing count too, joined forms match (avoiding <code>signup</code> flags <code>signUp</code>), and
+      comments and Markdown are checked as prose. A Finding is one avoid word in one file: the output names
+      its first line, then the others after <code>also</code>. See <a href="matching.html">How matching works</a>.
+    </p>
+    <figure class="example" data-example="why-flagged">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]
+  - use: enrolment
+    avoid: [signup]</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>package signup
+
+// A new user starts here.
+func signUp(userID string) {}
+
+var Users []string</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">signup.go:1:9: "signup" is on the avoid list — use "enrolment" [vocab] (also 4)
+signup.go:3:10: "user" is on the avoid list — use "practitioner" [vocab] (also 4, 6)
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Why was this line not flagged?</h2>
+    <ul class="checks notes">
+      <li><b>Diff-only mode.</b> <code>check --diff BASE</code> and <code>check --staged</code> gate only the lines your change adds or modifies. A plain <code>3dl check</code> gates the whole tree.</li>
+      <li><b>String literals.</b> Their contents are skipped unless you pass <code>--strings</code>.</li>
+      <li><b>Scopes.</b> A glossary’s <code>scope</code> chooses the files it checks, and a term’s <code>scope</code> narrows where that term applies.</li>
+      <li><b>Skipped files.</b> Changelogs, lockfiles, <code>vendor</code>, <code>node_modules</code> and more are never checked: see <a href="matching.html">the full list</a>.</li>
+      <li><b>Reserved words.</b> A bare word that a language reserves is not flagged in that language’s files.</li>
+      <li><b>Allow comments.</b> One with a reason suppresses the word it names, on that line. A bare allow suppresses nothing, so that line stays flagged.</li>
+    </ul>
+    <p class="note">
+      Diff-only mode: the old line is left alone, the new file is gated.
+    </p>
+    <figure class="example" data-example="diff-only">
+<p class="file-name">.glossary.yml (committed on base)</p>
+<pre data-file=".glossary.yml" data-git="base"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">legacy.go (committed on base)</p>
+<pre data-file="legacy.go" data-git="base"><code>var userName string</code></pre>
+<p class="file-name">billing.go (not committed)</p>
+<pre data-file="billing.go"><code>var userPlan string</code></pre>
+<p class="command">$ 3dl check --diff base</p>
+<pre data-run="3dl check --diff base" data-exit="1">billing.go:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <p class="note">
+      A string, a file outside the term’s scope and a changelog: three uses of the word, no Finding.
+    </p>
+    <figure class="example" data-example="not-flagged">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]
+    scope:
+      exclude: ["auth/**"]</code></pre>
+<p class="file-name">main.go</p>
+<pre data-file="main.go"><code>var msg = "user not found"</code></pre>
+<p class="file-name">auth/session.go</p>
+<pre data-file="auth/session.go"><code>var userToken string</code></pre>
+<p class="file-name">CHANGELOG.md</p>
+<pre data-file="CHANGELOG.md"><code>Renamed user to practitioner.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="0">No findings.</pre>
+<p class="outcome">✓ pass · exit 0</p>
+    </figure>
+    <p class="note">
+      A reserved word: <code>3dl</code> says so on stderr, and still flags the longer name.
+    </p>
+    <figure class="example" data-example="reserved-word">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: function
+    avoid: [lambda]</code></pre>
+<p class="file-name">handler.py</p>
+<pre data-file="handler.py"><code>double = lambda x: x * 2
+lambda_name = "double"</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">3dl: warning: avoid "lambda" is a Python reserved word — it is not flagged in .py files
+handler.py:2:1: "lambda" is on the avoid list — use "function" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <p class="note">
+      An allow comment with a reason, then a bare one.
+    </p>
+    <figure class="example" data-example="bare-allow">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">passport.go</p>
+<pre data-file="passport.go"><code>var userID string // 3dl:allow user <span class="nowrap">--</span> passport API field
+var userName string // 3dl:allow user</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">passport.go:2:5: "user" is on the avoid list — use "practitioner" [suppression ignored — a reason is required: 3dl:allow user <span class="nowrap">--</span> why] [vocab]
+1 finding(s), 1 suppressed</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">The gate flags a word that means something else here</h2>
+    <p class="note">
+      Pick the narrowest exception that fits. A fixed phrase, anywhere: list it under the term’s
+      <code>allow</code>. A whole area of the code: give the term a <code>scope</code>. A single line: an allow
+      comment with its reason. <a href="suppressions.html">Suppressions and exceptions</a> has the rules for
+      allow comments.
+    </p>
+    <p class="note">
+      Here <code>callback</code> is avoided, yet a “callback function” is just a function the caller passes in:
+    </p>
+    <figure class="example" data-example="allowed-phrase">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: hook
+    avoid: [callback]
+    allow: ["callback function"]</code></pre>
+<p class="file-name">retry.js</p>
+<pre data-file="retry.js"><code>// Takes a callback function.
+function retry(callbackFunction) {}
+
+function onCallback() {}</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">retry.js:4:12: "Callback" is on the avoid list — use "hook" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">How do we roll this out on a large existing codebase?</h2>
+    <p class="note">
+      You do not have to clean up first. Gate pull requests in diff-only mode, which the workflow from
+      <code>3dl init</code> does, so only new and changed lines can fail. Use <code>3dl audit</code> to see the
+      backlog: it reports on the whole tree and always passes. Clean up when you like; a line you edit is
+      gated from then on. Start with a few terms the team already agrees on.
+    </p>
+    <figure class="example" data-example="audit">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">legacy.go</p>
+<pre data-file="legacy.go"><code>var userName string
+var userPlan string</code></pre>
+<p class="command">$ 3dl audit .</p>
+<pre data-run="3dl audit ." data-exit="0">legacy.go:1:5: "user" is on the avoid list — use "practitioner" [vocab] (also 2)
+1 finding(s)</pre>
+<p class="outcome">✓ pass · exit 0</p>
+    </figure>
+    <h2 class="sub">We have a monorepo. Can each project have its own glossary?</h2>
+    <p class="note">
+      Yes. A <code>.glossary.yml</code> can sit in any folder, and the nearest one above a file owns it.
+      Glossaries are not merged: a term that every project needs goes into each one, or the projects share
+      one file through a symlink. Run <code>3dl check</code> once at the root.
+    </p>
+    <figure class="example" data-example="monorepo">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">shipping/.glossary.yml</p>
+<pre data-file="shipping/.glossary.yml"><code>terms:
+  - use: shipment
+    avoid: [parcel]</code></pre>
+<p class="file-name">billing/invoice.go</p>
+<pre data-file="billing/invoice.go"><code>var userTotal int
+var parcelFee int</code></pre>
+<p class="file-name">shipping/label.go</p>
+<pre data-file="shipping/label.go"><code>var parcelID string
+var userNote string</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">billing/invoice.go:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+shipping/label.go:1:5: "parcel" is on the avoid list — use "shipment" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Is it fast enough?</h2>
+    <p class="note">
+      Diff-only mode reads only the files your change touched. A test in the repository holds it to under
+      1&nbsp;s, and under a tenth of a full check, on a generated 5,000-file repo with one changed file
+      (<a href="https://github.com/RomanosTrechlis/3d-linter/blob/master/cli/README.md#speed-n3">Speed in the CLI README</a>).
+    </p>
+    <h2 class="sub">Does it send my code anywhere?</h2>
+    <p class="note">
+      No. The gate makes no network calls, has no telemetry and needs no account: <code>3dl</code> reads your
+      files on the machine or CI runner where it runs. The GitHub Action uses the network to set up Go, build
+      <code>3dl</code> and fetch git history from your repository. A report leaves the runner only where you send it, such as a
+      SARIF upload to code scanning.
+    </p>
+
     <h2 class="sub">Fits what you already run</h2>
     <ul class="checks">
       <li><b>Using Contextive?</b> Keep it. Contextive teaches the language in your editor; 3D-Linter enforces it at the gate. Glossary import is on the roadmap so one file can feed both.</li>
