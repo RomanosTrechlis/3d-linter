@@ -6,6 +6,7 @@ package engine
 import (
 	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/diff"
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
@@ -52,12 +53,18 @@ func (f *Finding) FromLocations() {
 
 // Message renders the human-readable message for a Finding.
 func (f Finding) Message() string {
-	msg := fmt.Sprintf("%q is on the avoid list — use %q", f.Match, f.Use)
+	return f.MessageWith(func(s string) string { return s })
+}
+
+// MessageWith is Message with esc applied to each part taken from the glossary,
+// the file or a note, after quoting.
+func (f Finding) MessageWith(esc func(string) string) string {
+	msg := fmt.Sprintf("%s is on the avoid list — use %s", esc(strconv.Quote(f.Match)), esc(strconv.Quote(f.Use)))
 	if f.Reason != "" {
-		msg += ": " + f.Reason
+		msg += ": " + esc(f.Reason)
 	}
 	if f.Note != "" {
-		msg += " [" + f.Note + "]"
+		msg += " [" + esc(f.Note) + "]"
 	}
 	return msg
 }

@@ -102,3 +102,56 @@ func TestTextAndUnknownFormat(t *testing.T) {
 		t.Errorf("unknown format must fail and list the valid ones, got %v", err)
 	}
 }
+
+// SARIF 3.4.3: artifactLocation.uri is a URI reference, not a raw path (#62).
+func TestSarifURIIsPercentEncoded(t *testing.T) {
+	for path, want := range map[string]string{
+		"dir/a b#c%d.go":   "dir/a%20b%23c%25d.go",
+		"ελ/é.go":          "%CE%B5%CE%BB/%C3%A9.go",
+		"c:x/y z.go":       "./c:x/y%20z.go", // else "c" reads as a URI scheme
+		"c:x":              "./c:x",
+		"dir/c:x.go":       "dir/c:x.go",
+		"cli/pkg/a_b-c.go": "cli/pkg/a_b-c.go",
+	} {
+		f := group(engine.Location{Line: 1, Col: 2}, engine.Location{Line: 3, Col: 4})
+		f.File = path
+		got := sarifResults(t, engine.Result{Findings: []engine.Finding{f}})[0]
+		for name, ls := range map[string][]loc{"locations": got.Locations, "relatedLocations": got.RelatedLocations} {
+			if len(ls) != 1 || ls[0].PhysicalLocation.ArtifactLocation.URI != want {
+				t.Errorf("%q: %s = %q, want uri %q", path, name, where(ls), want)
+			}
+		}
+	}
+}
+
+// SARIF 3.11.5 and 3.11.6: braces in a message are placeholders and [text](id)
+// is a link, so text from the glossary, the file or a note is escaped. The links
+// 3dl writes are not (#63).
+func TestSarifMessagesEscapeForeignText(t *testing.T) {
+	const raw = `{0} } [x](1) a\b`
+	const escaped = `{{0}} }} \[x\](1) a\\b`
+	f := group(
+		engine.Location{Line: 1, Col: 2, Note: "first " + raw},
+		engine.Location{Line: 3, Col: 4, Note: "third " + raw, Justification: raw},
+	)
+	f.Match, f.Use, f.Reason = `[u]`, `{p}\q`, "why "+raw
+	got := sarifResults(t, engine.Result{Suppressed: []engine.Finding{f}})[0]
+
+	// Match and Use are Go-quoted first, as in the other formats.
+	want := `"\[u\]" is on the avoid list — use "{{p}}\\\\q": why ` + escaped +
+		` [first ` + escaped + `] [line 3: third ` + escaped + `] (also [3](1))`
+	if got.Message.Text != want {
+		t.Errorf("message:\n got %s\nwant %s", got.Message.Text, want)
+	}
+	if len(got.RelatedLocations) != 1 || got.RelatedLocations[0].Message.Text != "third "+escaped {
+		t.Errorf("relatedLocations = %q, want message %q", where(got.RelatedLocations), "third "+escaped)
+	}
+	// justification is a plain string property, not a message string
+	if got.Suppressions[len(got.Suppressions)-1].Justification != raw {
+		t.Errorf("justification must stay raw: %+v", got.Suppressions)
+	}
+	text := render(t, "text", engine.Result{Findings: []engine.Finding{f}})
+	if !strings.Contains(text, `"[u]" is on the avoid list — use "{p}\\q": why `+raw+` [first `+raw+`] [line 3: third `+raw+`]`) {
+		t.Errorf("text output must not change: %s", text)
+	}
+}
