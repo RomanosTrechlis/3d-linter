@@ -23,13 +23,11 @@ terms: - use: practitioner avoid: [user, customer] reason: '"user" is too generi
 2 — gate
 Fail the PR, precisely
 Only lines the PR introduces are gated.
-Pre-existing code and third-party APIs never turn red.
-✗ signup.go:42 introduces "user" — glossary says "practitioner": "user" is too generic
+Pre-existing code never turns red.
 3 — evolve
 Let it accumulate
 Opt-outs need a written reason, so exceptions stay visible.
 The glossary grows into a reasoned record of what words mean here.
-id := u.ID // 3dl:allow user -- passport API field
 Built to survive week one
 A linter that is wrong too often gets deleted.
 Precision beats recall in every v0 decision:

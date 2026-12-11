@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<body>
+<!-- Blocks that must not pass as verified. -->
+<figure class="example">
+  <pre data-run="3dl check" data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="no-run">
+  <pre data-file="a.go"></pre>
+</figure>
+<figure class="example" data-example="two-runs">
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <pre data-run="3dl audit" data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="other-program">
+  <pre data-run="rm -rf ." data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="pipe">
+  <pre data-run="3dl check . | head" data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="no-exit">
+  <pre data-run="3dl check"></pre>
+</figure>
+<figure class="example" data-example="escapes">
+  <pre data-file="../a.go"></pre>
+</figure>
+<figure class="example" data-example="same-file">
+  <pre data-file="a.go"></pre>
+  <pre data-file="a.go"></pre>
+</figure>
+<figure class="example" data-example="plain-pre">
+  <pre>output nobody runs</pre>
+</figure>
+<figure class="example" data-example="unescaped">
+  <pre data-file="a.ts">type A = List<T></T></pre>
+</figure>
+<figure class="example" data-example="twice-named">
+  <pre data-run="3dl check" data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="twice-named">
+  <pre data-run="3dl check" data-exit="0"></pre>
+</figure>
+<figure class="exmaple" data-example="class-typo"></figure>
+<pre data-run="3dl check" data-exit="0">No findings.</pre>
+</body>
+</html>

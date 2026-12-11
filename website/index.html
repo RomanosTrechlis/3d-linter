@@ -84,32 +84,41 @@
       keeps the artifact either way — a glossary of canonical terms in a wiki that nothing reads.
       3D-Linter moves it into the repo and wires it to CI.
     </p>
-    <div class="cols">
-      <div class="card">
-        <span class="step">1 — declare</span>
-        <h3>Write the glossary</h3>
-        <p>Canonical terms, the synonyms to avoid, and the reason — versioned and code-reviewed like everything else.</p>
-<pre><code><span class="c-key">terms:</span>
+    <div class="steps">
+      <figure class="example" data-example="how-it-works">
+        <div class="card">
+          <span class="step">1 — declare</span>
+          <h3>Write the glossary</h3>
+          <p>Canonical terms, the synonyms to avoid, and the reason — versioned and code-reviewed like everything else.</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user, customer]
-    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic,
-      "customer" implies payment'</span></code></pre>
-      </div>
-      <div class="card">
-        <span class="step">2 — gate</span>
-        <h3>Fail the PR, precisely</h3>
-        <p>Only lines the PR introduces are gated. Pre-existing code and third-party APIs never turn red.</p>
-<pre><code><span class="c-err">✗ signup.go:42</span>
-introduces <span class="c-err">"user"</span> — glossary
-says <span class="c-ok">"practitioner"</span>:
-<span class="c-com">"user" is too generic</span></code></pre>
-      </div>
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too
+      generic, "customer"
+      implies payment'</span></code></pre>
+        </div>
+        <div class="card">
+          <span class="step">2 — gate</span>
+          <h3>Fail the PR, precisely</h3>
+          <p>Only lines the PR introduces are gated. Pre-existing code never turns red. In CI that is <code>3dl check --diff BASE</code>; the example below scans a whole folder.</p>
+<pre data-file="signup.go"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> NewUser <span class="c-key">struct</span>{}</code></pre>
+<pre data-run="3dl check ." data-exit="1">signup.go:3:9: "User" is on the avoid list — use "practitioner": "user" is too generic, "customer" implies payment [vocab]
+1 finding(s)</pre>
+        </div>
+      </figure>
       <div class="card">
         <span class="step">3 — evolve</span>
         <h3>Let it accumulate</h3>
         <p>Opt-outs need a written reason, so exceptions stay visible. The glossary grows into a reasoned record of what words mean here.</p>
-<pre><code>id := u.ID <span class="c-com">// 3dl:allow user
-   -- passport API field</span></code></pre>
+        <figure class="example" data-example="suppression">
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]</code></pre>
+<pre data-file="passport.go"><code>id := user.ID <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> passport API field</span></code></pre>
+<pre data-run="3dl check ." data-exit="0">No findings. (1 suppressed)</pre>
+        </figure>
       </div>
     </div>
   </div>

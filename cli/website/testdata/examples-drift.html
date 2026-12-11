@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<body>
+<!-- An example written by hand: the output and the exit code are not what 3dl does. -->
+<figure class="example" data-example="stale">
+  <pre data-file=".glossary.yml">
+terms:
+  - use: practitioner
+    avoid: [user]
+</pre>
+  <pre data-file="a.go">// user</pre>
+  <pre data-run="3dl check ." data-exit="0">✗ a.go:1 introduces "user"</pre>
+</figure>
+</body>
+</html>
