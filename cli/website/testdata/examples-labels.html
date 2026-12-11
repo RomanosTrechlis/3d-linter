@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<body>
+<!-- What a reader sees must say what the attributes say (#64). Only the first block does. -->
+<figure class="example" data-example="right">
+  <p class="file-name"><code>a.go</code></p>
+  <pre data-file="a.go">// user</pre>
+  <p class="command"><span>$</span> 3dl check</p>
+  <pre data-run="3dl check" data-exit="2"></pre>
+  <p class="outcome">exit 2</p>
+</figure>
+<figure class="example" data-example="wrong-command">
+  <p class="command">$ 3dl audit</p>
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+</figure>
+<figure class="example" data-example="wrong-name">
+  <p class="file-name">b.go</p>
+  <pre data-file="a.go"></pre>
+  <p class="command">$ 3dl check</p>
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+</figure>
+<figure class="example" data-example="wrong-stage">
+  <p class="file-name">a.go (staged)</p>
+  <pre data-file="a.go" data-git="base"></pre>
+  <p class="command">$ 3dl check</p>
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+</figure>
+<figure class="example" data-example="wrong-outcome">
+  <p class="command">$ 3dl check</p>
+  <pre data-run="3dl check" data-exit="1"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+</figure>
+<figure class="example" data-example="no-name">
+  <pre data-file="a.go"></pre>
+  <p class="command">$ 3dl check</p>
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+</figure>
+<figure class="example" data-example="no-command">
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+</figure>
+<figure class="example" data-example="no-outcome">
+  <p class="command">$ 3dl check</p>
+  <pre data-run="3dl check" data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="stray-label">
+  <p class="command">$ 3dl check</p>
+  <pre data-run="3dl check" data-exit="0"></pre>
+  <p class="outcome">✓ pass · exit 0</p>
+  <p class="outcome">✗ fail · exit 1</p>
+</figure>
+</body>
+</html>

@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -478,5 +479,47 @@ func TestCard2ShowsTheDiffGate(t *testing.T) {
 	full.args = []string{"check"}
 	if all, _ := runExample(t, full); !strings.Contains(all, "2 finding(s)") {
 		t.Errorf("want an old flagged line that --diff leaves alone; a full scan says:\n%s", all)
+	}
+}
+
+// The file name, command and outcome are real text, and must say what the attributes say (#64).
+func TestVisibleTextMustMatchTheAttributes(t *testing.T) {
+	examples, problems := fixture(t, "examples-labels.html")
+	if len(examples) != 1 {
+		t.Errorf("got %d examples, want only \"right\"", len(examples))
+	}
+	want := []string{
+		`"wrong-command": the command line says "$ 3dl audit", the attributes say "$ 3dl check"`,
+		`"wrong-name": the file name says "b.go", the attributes say "a.go"`,
+		`"wrong-stage": the file name says "a.go (staged)", the attributes say "a.go (committed on base)"`,
+		`"wrong-outcome": the outcome label says "✓ pass · exit 0", the attributes say "✗ fail · exit 1"`,
+		`"no-name": no <p class="file-name">a.go</p> right before its <pre>`,
+		`"no-command": no <p class="command">$ 3dl check</p> right before its <pre>`,
+		`"no-outcome": no <p class="outcome">✓ pass · exit 0</p> right after its <pre>`,
+		`"stray-label": <p class="outcome"> "✗ fail · exit 1" labels no <pre>`,
+	}
+	if len(problems) != len(want) {
+		t.Errorf("got %d problems, want %d: %v", len(problems), len(want), problems)
+	}
+	for _, w := range want {
+		if !slices.ContainsFunc(problems, func(p error) bool { return strings.Contains(p.Error(), w) }) {
+			t.Errorf("no problem says %s", w)
+		}
+	}
+}
+
+// Generated text cannot be selected or found by a browser search.
+func TestExamplesHaveNoGeneratedText(t *testing.T) {
+	siteFiles(t) // so that a change to the stylesheet is not hidden by a cached pass
+	css, err := os.ReadFile(filepath.Join(filepath.FromSlash(root), "site.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(css), "")
+	content := regexp.MustCompile(`(?:^|[;\s])content\s*:`)
+	for _, rule := range regexp.MustCompile(`([^{}]*)\{([^{}]*)\}`).FindAllStringSubmatch(rules, -1) {
+		if strings.Contains(rule[1], ".example") && content.MatchString(rule[2]) {
+			t.Errorf("site.css generates text in an example: %s", strings.TrimSpace(rule[1]))
+		}
 	}
 }
