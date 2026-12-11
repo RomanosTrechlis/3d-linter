@@ -205,3 +205,36 @@ func TestReservedWordWarningInDiffOnlyMode(t *testing.T) {
 		t.Errorf("diff-only with an unchanged .py file: stderr %q lacks %q", got, reservedWarning)
 	}
 }
+
+// Init examples must read the same on Windows and Linux (#61).
+func TestInitPrintsSlashPaths(t *testing.T) {
+	dir := t.TempDir()
+	f, err := os.CreateTemp(t.TempDir(), "stdout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	old := os.Stdout
+	os.Stdout = f
+	first := runCmd(initCmd(), dir)  // creates both files
+	second := runCmd(initCmd(), dir) // skips both files
+	os.Stdout = old
+	if first != nil || second != nil {
+		t.Fatal(first, second)
+	}
+	out, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slash := filepath.ToSlash(dir)
+	for _, line := range []string{
+		"created " + slash + "/.glossary.yml\n",
+		"created " + slash + "/.github/workflows/3dl.yml\n",
+		"exists, skipped " + slash + "/.glossary.yml\n",
+		"exists, skipped " + slash + "/.github/workflows/3dl.yml\n",
+	} {
+		if !strings.Contains(string(out), line) {
+			t.Errorf("init output lacks %q:\n%s", line, out)
+		}
+	}
+}
