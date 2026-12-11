@@ -93,7 +93,7 @@ signup.go:3:10: "user" is on the avoid list — use "practitioner" [vocab] (also
       <li><b>Scopes.</b> A glossary’s <code>scope</code> chooses the files it checks, and a term’s <code>scope</code> narrows where that term applies.</li>
       <li><b>Skipped files.</b> Changelogs, lockfiles, <code>vendor</code>, <code>node_modules</code> and more are never checked: see <a href="matching.html">the full list</a>.</li>
       <li><b>Reserved words.</b> A bare word that a language reserves is not flagged in that language’s files.</li>
-      <li><b>Allow comments.</b> One with a reason suppresses its line. A bare allow does not, so that line stays flagged.</li>
+      <li><b>Allow comments.</b> One with a reason suppresses the word it names, on that line. A bare allow suppresses nothing, so that line stays flagged.</li>
     </ul>
     <p class="note">
       Diff-only mode: the old line is left alone, the new file is gated.
