@@ -40,7 +40,23 @@
 <figure class="example" data-example="twice-named">
   <pre data-run="3dl check" data-exit="0"></pre>
 </figure>
+<figure class="example" data-example="unknown-git">
+  <pre data-file="a.go" data-git="commited"></pre>
+  <pre data-run="3dl check" data-exit="0"></pre>
+</figure>
+<figure class="example" data-example="two-bases">
+  <pre data-file="a.go" data-git="base"></pre>
+  <pre data-file="a.go" data-git="base"></pre>
+</figure>
+<figure class="example" data-example="two-afters">
+  <pre data-file="a.go" data-git="staged"></pre>
+  <pre data-file="a.go"></pre>
+</figure>
+<figure class="example" data-example="git-on-run">
+  <pre data-run="3dl check" data-exit="0" data-git="base"></pre>
+</figure>
 <figure class="exmaple" data-example="class-typo"></figure>
 <pre data-run="3dl check" data-exit="0">No findings.</pre>
+<pre data-git="staged"></pre>
 </body>
 </html>

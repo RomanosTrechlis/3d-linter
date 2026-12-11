@@ -334,6 +334,11 @@ func TestBlocksThatCannotBeVerifiedAreRejected(t *testing.T) {
 		`<figure data-example="class-typo"> is not part of`,
 		`<pre data-run="3dl check"> is not part of`,
 		`<pre data-exit="0"> is not part of`,
+		`"unknown-git": data-git="commited" is not "base" or "staged"`,
+		`"two-bases": file "a.go" is there twice`,
+		`"two-afters": file "a.go" is there twice`,
+		`"git-on-run": data-git belongs on a <pre data-file>`,
+		`<pre data-git="staged"> is not part of`,
 	}
 	if len(problems) != len(want) {
 		t.Errorf("got %d problems, want %d: %v", len(problems), len(want), problems)
@@ -342,5 +347,89 @@ func TestBlocksThatCannotBeVerifiedAreRejected(t *testing.T) {
 		if !slices.ContainsFunc(problems, func(p error) bool { return strings.Contains(p.Error(), w) }) {
 			t.Errorf("no problem says %s", w)
 		}
+	}
+}
+
+func TestGitExamplesMatch(t *testing.T) {
+	examples, problems := fixture(t, "examples-git.html")
+	if len(problems) != 0 || len(examples) != 3 {
+		t.Fatalf("got %d examples, want 3; problems: %v", len(examples), problems)
+	}
+	for _, e := range examples {
+		t.Run(e.name, func(t *testing.T) { verify(t, e) })
+	}
+}
+
+func TestGitExampleThatDriftsShowsADiff(t *testing.T) {
+	examples, problems := fixture(t, "examples-git-drift.html")
+	if len(problems) != 0 || len(examples) != 1 {
+		t.Fatalf("got %d examples, want 1; problems: %v", len(examples), problems)
+	}
+	output, exit := runExample(t, examples[0])
+	want := "examples-git-drift.html, example \"old-line\": the page and `3dl check --diff base` differ\n" +
+		"line 1\n" +
+		"  expected (page): |a.go:1:4: \"user\" is on the avoid list — use \"practitioner\" [vocab]|\n" +
+		"  actual   (3dl):  |a.go:2:4: \"user\" is on the avoid list — use \"practitioner\" [vocab]|\n"
+	if got := drift(examples[0], output, exit); got != want {
+		t.Errorf("diff:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// The harness reads no global or system git config, and is not led astray by a GIT_DIR that a
+// hook running the tests would pass on.
+func TestGitExamplesIgnoreTheMachinesGitSettings(t *testing.T) {
+	home := t.TempDir()
+	write := func(name, body string) {
+		p := filepath.Join(home, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Reading either of these fails the commit or hides the files.
+	write(".gitconfig", "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = no-such-gpg\n")
+	write(".config/git/ignore", "*.go\n")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
+	t.Setenv("GIT_DIR", filepath.Join(home, "elsewhere"))
+
+	examples, _ := fixture(t, "examples-git.html")
+	if len(examples) == 0 {
+		t.Fatal("no examples")
+	}
+	for _, e := range examples {
+		t.Run(e.name, func(t *testing.T) { verify(t, e) })
+	}
+}
+
+// Card 2 shows the diff gate: a full scan of its repo reports the old line too (#60).
+func TestCard2ShowsTheDiffGate(t *testing.T) {
+	doc := load(t, "index.html")
+	if strings.Contains(strings.Join(blocks(doc), " "), "scans a whole folder") {
+		t.Error(`the "scans a whole folder" sentence is still there`)
+	}
+	examples, problems := pageExamples("index.html", doc)
+	for _, p := range problems {
+		t.Error(p)
+	}
+	i := slices.IndexFunc(examples, func(e example) bool { return e.name == "how-it-works" })
+	if i < 0 {
+		t.Fatal("no how-it-works example")
+	}
+	e := examples[i]
+	if got := strings.Join(e.args, " "); got != "check --diff base" {
+		t.Fatalf("card 2 runs `3dl %s`, want `3dl check --diff base`", got)
+	}
+	if !strings.Contains(e.output, "1 finding(s)") {
+		t.Errorf("want only the new line reported, got:\n%s", e.output)
+	}
+	full := e
+	full.args = []string{"check"}
+	if all, _ := runExample(t, full); !strings.Contains(all, "2 finding(s)") {
+		t.Errorf("want an old flagged line that --diff leaves alone; a full scan says:\n%s", all)
 	}
 }
