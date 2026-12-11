@@ -59,34 +59,373 @@
 
   <main id="main">
     <h1>Output formats</h1>
-    <p class="lead"><code>--format</code> chooses what <code>check</code> and <code>audit</code> print.</p>
-    <p><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations.</p>
-    <p class="note">
-      A Finding is one avoid word in one file: it covers every line that uses the word, with plurals,
-      sub-words and casing folded in. Its first occurrence is the anchor. Every format shows a Finding
-      once, and the counts count Findings, not lines.
-    </p>
+    <p class="lead"><code>--format</code> chooses what <code>check</code> and <code>audit</code> print. The Findings and the exit code are the same in every format.</p>
+
     <div class="scroll">
     <table class="ref">
-      <tr><th>Format</th><th>A Finding is</th></tr>
-      <tr>
-        <td><code>text</code></td>
-        <td>One line at the anchor, then <code>(also 12, 40)</code>: the other lines, at most 10.</td>
-      </tr>
-      <tr>
-        <td><code>github</code></td>
-        <td>One annotation on the anchor line, with the same message and list.</td>
-      </tr>
-      <tr>
-        <td><code>json</code></td>
-        <td><code>file</code>, <code>line</code>, <code>col</code> and <code>match</code> are the anchor’s; <code>locations</code> holds every occurrence.</td>
-      </tr>
-      <tr>
-        <td><code>sarif</code></td>
-        <td>One result at the anchor, with the other occurrences in <code>relatedLocations</code>.</td>
-      </tr>
+      <tr><th>Format</th><th>Use it for</th></tr>
+      <tr><td><code>text</code> (the default)</td><td>People, in a terminal or a CI log.</td></tr>
+      <tr><td><code>json</code></td><td>Scripts and dashboards that read the Findings.</td></tr>
+      <tr><td><code>sarif</code></td><td>Code scanning, and other tools that read SARIF 2.1.0.</td></tr>
+      <tr><td><code>github</code></td><td>Annotations on a pull request from GitHub Actions, with no code scanning permissions.</td></tr>
     </table>
     </div>
+
+    <h2 class="sub">One Finding per avoid word per file</h2>
+    <p class="note">
+      A Finding is one avoid word in one file: it covers every line that uses the word, with plurals,
+      sub-words and casing folded in. Its first occurrence is the anchor. When only some of those lines carry <code>3dl:allow</code>, they make a
+      second, suppressed Finding for the same word and file, and each of the two has only its own lines
+      and is counted once. Every format shows a Finding
+      once, and the counts count Findings, not lines. With <code>--diff</code> or <code>--staged</code> a
+      Finding covers only the changed lines, so its anchor is the first of those.
+    </p>
+    <p class="note">
+      The same three files are used below. They hold three Findings: <code>user</code> in
+      <code>README.md</code>, <code>user</code> in <code>signup.go</code> (lines 3 and 5, three
+      occurrences), and <code>customer</code> in <code>signup.go</code>, which is
+      <a href="suppressions.html">suppressed</a>.
+    </p>
+
+    <h2 class="sub">text</h2>
+    <p class="note">
+      One line for each Finding, at the anchor: <code>file:line:col: message [rule]</code>. Then
+      <code>(also 5)</code> lists the other lines, each once, at most 10, followed by <code>…</code> when
+      there are more. Suppressed Findings are only counted, in the last line.
+    </p>
+    <figure class="example" data-example="text">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user, customer]
+    reason: one word for one thing</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>package signup
+
+type User struct{ ID string }
+
+func save(users []User) {}
+
+var customerID string // 3dl:allow customer <span class="nowrap">--</span> the CRM's column name</code></pre>
+<p class="file-name">README.md</p>
+<pre data-file="README.md"><code># Signup
+
+Every user starts here.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">README.md:3:7: "user" is on the avoid list — use "practitioner": one word for one thing [vocab]
+signup.go:3:6: "User" is on the avoid list — use "practitioner": one word for one thing [vocab] (also 5)
+2 finding(s), 1 suppressed</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">json</h2>
+    <figure class="example" data-example="json">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user, customer]
+    reason: one word for one thing</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>package signup
+
+type User struct{ ID string }
+
+func save(users []User) {}
+
+var customerID string // 3dl:allow customer <span class="nowrap">--</span> the CRM's column name</code></pre>
+<p class="file-name">README.md</p>
+<pre data-file="README.md"><code># Signup
+
+Every user starts here.</code></pre>
+<p class="command">$ 3dl check . --format json</p>
+<pre data-run="3dl check . --format json" data-exit="1">{
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 3,
+      "col": 7,
+      "match": "user",
+      "use": "practitioner",
+      "reason": "one word for one thing",
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 3,
+          "col": 7,
+          "match": "user"
+        }
+      ]
+    },
+    {
+      "file": "signup.go",
+      "line": 3,
+      "col": 6,
+      "match": "User",
+      "use": "practitioner",
+      "reason": "one word for one thing",
+      "rule": "vocab",
+      "locations": [
+        {
+          "line": 3,
+          "col": 6,
+          "match": "User"
+        },
+        {
+          "line": 5,
+          "col": 11,
+          "match": "users"
+        },
+        {
+          "line": 5,
+          "col": 19,
+          "match": "User"
+        }
+      ]
+    }
+  ],
+  "suppressed": [
+    {
+      "file": "signup.go",
+      "line": 7,
+      "col": 5,
+      "match": "customer",
+      "use": "practitioner",
+      "reason": "one word for one thing",
+      "rule": "vocab",
+      "suppress_reason": "the CRM's column name",
+      "locations": [
+        {
+          "line": 7,
+          "col": 5,
+          "match": "customer",
+          "suppress_reason": "the CRM's column name"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "findings": 2,
+    "suppressed": 1
+  }
+}</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <p class="note">The top level:</p>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Field</th><th>What it holds</th></tr>
+      <tr><td><code>findings</code></td><td>The active Findings, sorted by file and anchor. <code>[]</code> when there are none.</td></tr>
+      <tr><td><code>suppressed</code></td><td>The suppressed Findings, in the same shape. <code>[]</code> when there are none.</td></tr>
+      <tr><td><code>counts.findings</code></td><td>How many Findings are in <code>findings</code>.</td></tr>
+      <tr><td><code>counts.suppressed</code></td><td>How many Findings are in <code>suppressed</code>.</td></tr>
+    </table>
+    </div>
+    <p class="note">Each Finding:</p>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Field</th><th>What it holds</th></tr>
+      <tr><td><code>file</code></td><td>The file, relative to the folder checked.</td></tr>
+      <tr><td><code>line</code></td><td>The anchor’s line, from 1.</td></tr>
+      <tr><td><code>col</code></td><td>The anchor’s column, from 1, counted in bytes.</td></tr>
+      <tr><td><code>match</code></td><td>The anchor’s word as written in the file, such as <code>User</code>.</td></tr>
+      <tr><td><code>use</code></td><td>The canonical term to use instead.</td></tr>
+      <tr><td><code>reason</code></td><td>The term’s <code>reason</code> from the glossary, or its <code>definition</code> when there is no reason. Left out only when the term has neither.</td></tr>
+      <tr><td><code>rule</code></td><td>The check that reported it: <code>vocab</code>.</td></tr>
+      <tr><td><code>note</code></td><td>Something to know about a suppression, such as one ignored for lack of a reason. Left out otherwise.</td></tr>
+      <tr><td><code>suppress_reason</code></td><td>The reason written after <code>--</code> at the anchor. Only on suppressed Findings.</td></tr>
+      <tr><td><code>locations</code></td><td>Every occurrence, the anchor included, by line and then column.</td></tr>
+    </table>
+    </div>
+    <p class="note">
+      Each entry of <code>locations</code> has its own <code>line</code>, <code>col</code> and
+      <code>match</code>, plus <code>note</code> or <code>suppress_reason</code> where set. Warnings go to
+      stderr, so redirect only stdout to get clean JSON.
+    </p>
+
+    <h2 class="sub">sarif</h2>
+    <figure class="example" data-example="sarif">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user, customer]
+    reason: one word for one thing</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>package signup
+
+type User struct{ ID string }
+
+func save(users []User) {}
+
+var customerID string // 3dl:allow customer <span class="nowrap">--</span> the CRM's column name</code></pre>
+<p class="file-name">README.md</p>
+<pre data-file="README.md"><code># Signup
+
+Every user starts here.</code></pre>
+<p class="command">$ 3dl check . --format sarif</p>
+<pre data-run="3dl check . --format sarif" data-exit="1">{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "3dl",
+          "informationUri": "https://github.com/RomanosTrechlis/3d-linter",
+          "rules": [
+            {
+              "id": "vocab",
+              "shortDescription": {
+                "text": "Domain vocabulary: term is on the glossary avoid list"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "vocab",
+          "level": "error",
+          "message": {
+            "text": "\"user\" is on the avoid list — use \"practitioner\": one word for one thing"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "README.md"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 7
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "ruleId": "vocab",
+          "level": "error",
+          "message": {
+            "text": "\"User\" is on the avoid list — use \"practitioner\": one word for one thing (also [5](1))"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signup.go"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 6
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signup.go"
+                },
+                "region": {
+                  "startLine": 5,
+                  "startColumn": 11
+                }
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signup.go"
+                },
+                "region": {
+                  "startLine": 5,
+                  "startColumn": 19
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "ruleId": "vocab",
+          "level": "error",
+          "message": {
+            "text": "\"customer\" is on the avoid list — use \"practitioner\": one word for one thing"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signup.go"
+                },
+                "region": {
+                  "startLine": 7,
+                  "startColumn": 5
+                }
+              }
+            }
+          ],
+          "suppressions": [
+            {
+              "kind": "inSource",
+              "justification": "the CRM's column name"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <ul class="checks notes">
+      <li><b>One result for each Finding,</b> at its anchor in <code>locations</code>. <code>ruleId</code> is <code>vocab</code> and <code>level</code> is <code>error</code>.</li>
+      <li><b><code>relatedLocations</code></b> holds every other occurrence, two on one line included. The message links their lines, at most 10: <code>[5](1)</code> reads as “5” and points at the related location with <code>id</code> 1. Code scanning shows the related locations that the message links.</li>
+      <li><b><code>suppressions</code></b> is empty on an active result. A suppressed one has an <code>inSource</code> entry for each distinct reason, in <code>justification</code>.</li>
+    </ul>
+    <p class="note">
+      In code scanning each result is an alert at the anchor. GitHub does not list
+      <code>suppressions</code> among the
+      <a href="https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning">SARIF properties it reads</a>,
+      so expect a suppressed Finding to show there as an alert too. <code>3dl</code> only prints the SARIF:
+      save it with <code>&gt; 3dl.sarif</code> and upload it in a step that also runs when the check fails.
+    </p>
+
+    <h2 class="sub">github</h2>
+    <figure class="example" data-example="github">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user, customer]
+    reason: one word for one thing</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>package signup
+
+type User struct{ ID string }
+
+func save(users []User) {}
+
+var customerID string // 3dl:allow customer <span class="nowrap">--</span> the CRM's column name</code></pre>
+<p class="file-name">README.md</p>
+<pre data-file="README.md"><code># Signup
+
+Every user starts here.</code></pre>
+<p class="command">$ 3dl check . --format github</p>
+<pre data-run="3dl check . --format github" data-exit="1">::error file=README.md,line=3,col=7,title=3D-Linter (vocab)::"user" is on the avoid list — use "practitioner": one word for one thing
+::error file=signup.go,line=3,col=6,title=3D-Linter (vocab)::"User" is on the avoid list — use "practitioner": one word for one thing (also 5)
+2 finding(s), 1 suppressed</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <p class="note">
+      One <code>::error</code> workflow command for each Finding, which GitHub Actions turns into an
+      annotation on the anchor line, with the same message and list of lines as <code>text</code>.
+      Suppressed Findings get no annotation and are only counted, in the last line. To set it up, see
+      <a href="ci.html">CI integrations</a>.
+    </p>
+
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="cli.html">← CLI reference</a>
       <a rel="next" href="ci.html">CI integrations →</a>
