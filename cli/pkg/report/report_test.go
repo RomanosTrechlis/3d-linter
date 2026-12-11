@@ -123,3 +123,35 @@ func TestSarifURIIsPercentEncoded(t *testing.T) {
 		}
 	}
 }
+
+// SARIF 3.11.5 and 3.11.6: braces in a message are placeholders and [text](id)
+// is a link, so text from the glossary, the file or a note is escaped. The links
+// 3dl writes are not (#63).
+func TestSarifMessagesEscapeForeignText(t *testing.T) {
+	const raw = `{0} } [x](1) a\b`
+	const escaped = `{{0}} }} \[x\](1) a\\b`
+	f := group(
+		engine.Location{Line: 1, Col: 2, Note: "first " + raw},
+		engine.Location{Line: 3, Col: 4, Note: "third " + raw, Justification: raw},
+	)
+	f.Match, f.Use, f.Reason = `[u]`, `{p}\q`, "why "+raw
+	got := sarifResults(t, engine.Result{Suppressed: []engine.Finding{f}})[0]
+
+	// Match and Use are Go-quoted first, as in the other formats.
+	want := `"\[u\]" is on the avoid list — use "{{p}}\\\\q": why ` + escaped +
+		` [first ` + escaped + `] [line 3: third ` + escaped + `] (also [3](1))`
+	if got.Message.Text != want {
+		t.Errorf("message:\n got %s\nwant %s", got.Message.Text, want)
+	}
+	if len(got.RelatedLocations) != 1 || got.RelatedLocations[0].Message.Text != "third "+escaped {
+		t.Errorf("relatedLocations = %q, want message %q", where(got.RelatedLocations), "third "+escaped)
+	}
+	// justification is a plain string property, not a message string
+	if got.Suppressions[len(got.Suppressions)-1].Justification != raw {
+		t.Errorf("justification must stay raw: %+v", got.Suppressions)
+	}
+	text := render(t, "text", engine.Result{Findings: []engine.Finding{f}})
+	if !strings.Contains(text, `"[u]" is on the avoid list — use "{p}\\q": why `+raw+` [first `+raw+`] [line 3: third `+raw+`]`) {
+		t.Errorf("text output must not change: %s", text)
+	}
+}
