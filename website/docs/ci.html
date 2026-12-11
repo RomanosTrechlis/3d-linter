@@ -59,24 +59,103 @@
 
   <main id="main">
     <h1>CI integrations</h1>
-    <p class="lead"><code>3dl init</code> writes a GitHub workflow for you (see <a href="index.html">Getting started</a>).</p>
-    <p class="or">Or wire the Action directly:</p>
+    <p class="lead">
+      Three ways to run the gate: the GitHub Action, a pre-commit hook, or the <code>3dl</code> binary in any
+      CI. Each needs a <code>.glossary.yml</code> in the repository (see <a href="index.html">Getting started</a>).
+    </p>
+    <p>
+      The current release is <code>v1.1.0</code>, the first with <code>--staged</code>. <code>v1</code> is not a
+      release of its own: it follows the latest v1.x.
+    </p>
+
+    <h2 class="sub">GitHub Action</h2>
+    <p class="note">
+      <code>3dl init</code> writes a workflow for you. The minimal one:
+    </p>
 <pre><code><span class="c-key">on:</span> pull_request
 <span class="c-key">jobs:</span>
   <span class="c-key">vocabulary:</span>
     <span class="c-key">runs-on:</span> ubuntu-latest
     <span class="c-key">steps:</span>
       - <span class="c-key">uses:</span> actions/checkout@v4
-        <span class="c-key">with:</span> { <span class="c-key">fetch-depth:</span> 0 }
       - <span class="c-key">uses:</span> RomanosTrechlis/3d-linter/github-action@v1</code></pre>
     <p class="note">
-      <code>fetch-depth: 0</code> is optional: on the default shallow checkout the action fetches just
-      enough history to find the merge base. Inputs: <code>base</code> (defaults to the PR's base branch),
-      <code>format</code> (<code>github</code> for inline annotations, or <code>sarif</code> for code scanning)
-      and <code>args</code> (extra flags, such as <code>--strings</code>). <code>@v1</code> follows the latest
-      v1.x release; pin <code>@v1.0.0</code> or a commit SHA to freeze it.
+      The default shallow checkout is enough, so you need no <code>fetch-depth</code>: the action fetches just
+      enough history to find the merge base with the base branch.
     </p>
-    <p class="or">Or gate every commit with <a href="https://pre-commit.com">pre-commit</a>, in <code>.pre-commit-config.yaml</code>:</p>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Input</th><th>Default</th><th>What it does</th></tr>
+      <tr>
+        <td><code>base</code></td>
+        <td>the PR’s base branch</td>
+        <td>A branch name on <code>origin</code>: only lines changed since it are gated. When empty, as on a push, the whole tree is gated.</td>
+      </tr>
+      <tr>
+        <td><code>format</code></td>
+        <td><code>github</code></td>
+        <td><code>github</code> for inline PR annotations, or <code>text</code>, <code>json</code> or <code>sarif</code>, printed to the step log.</td>
+      </tr>
+      <tr>
+        <td><code>args</code></td>
+        <td>empty</td>
+        <td>Extra <code>3dl check</code> flags, such as <code>--strings</code>. Split on spaces; quotes are not interpreted.</td>
+      </tr>
+    </table>
+    </div>
+
+    <h2 class="sub">Upload SARIF to code scanning</h2>
+    <p class="note">
+      The action writes no SARIF file, so for code scanning run <code>3dl</code> yourself. This needs
+      <code>fetch-depth: 0</code>, because here nothing else fetches the history.
+    </p>
+<pre><code><span class="c-key">name:</span> vocabulary gate
+<span class="c-key">on:</span> pull_request
+<span class="c-key">permissions:</span>
+  <span class="c-key">contents:</span> read
+  <span class="c-key">security-events:</span> write
+<span class="c-key">jobs:</span>
+  <span class="c-key">vocabulary:</span>
+    <span class="c-key">runs-on:</span> ubuntu-latest
+    <span class="c-key">steps:</span>
+      - <span class="c-key">uses:</span> actions/checkout@v4
+        <span class="c-key">with:</span> { <span class="c-key">fetch-depth:</span> 0 }
+      - <span class="c-key">uses:</span> actions/setup-go@v5
+        <span class="c-key">with:</span> { <span class="c-key">go-version:</span> stable, <span class="c-key">cache:</span> false }
+      - <span class="c-key">run:</span> go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
+      - <span class="c-key">run:</span> 3dl check --diff "origin/$GITHUB_BASE_REF" --format sarif &gt; 3dl.sarif
+      - <span class="c-key">uses:</span> github/codeql-action/upload-sarif@v4
+        <span class="c-key">if:</span> ${{ !cancelled() }} <span class="c-com"># also when the gate fails</span>
+        <span class="c-key">with:</span> { <span class="c-key">sarif_file:</span> 3dl.sarif }</code></pre>
+    <p class="note">
+      A private repository also needs code scanning enabled, and <code>actions: read</code> under
+      <code>permissions</code>.
+    </p>
+
+    <h2 class="sub">Version pinning</h2>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>After <code>github-action@</code></th><th>What runs</th></tr>
+      <tr>
+        <td><code>v1</code></td>
+        <td>The latest v1.x release, so fixes arrive with no change to your workflow.</td>
+      </tr>
+      <tr>
+        <td>a release tag, <code>vX.Y.Z</code></td>
+        <td>That release.</td>
+      </tr>
+      <tr>
+        <td>a full commit SHA</td>
+        <td>Exactly that code.</td>
+      </tr>
+    </table>
+    </div>
+
+    <h2 class="sub">pre-commit</h2>
+    <p class="note">
+      With <a href="https://pre-commit.com">pre-commit</a>, add a local hook to
+      <code>.pre-commit-config.yaml</code>, then run <code>pre-commit install</code>:
+    </p>
 <pre><code><span class="c-key">repos:</span>
   - <span class="c-key">repo:</span> local
     <span class="c-key">hooks:</span>
@@ -87,21 +166,59 @@
         <span class="c-key">entry:</span> 3dl check --staged
         <span class="c-key">pass_filenames:</span> false</code></pre>
     <p class="note">
-      pre-commit builds <code>3dl</code> once and reuses it, fetching Go if you don't have it. Only the
-      lines being committed are gated: untracked files and unstaged edits never block a commit.
+      The first run builds <code>3dl</code> from source, fetching Go if you don’t have it, so it takes longer
+      and needs the network. Later runs reuse the build. To update, change the version after <code>@</code>.
     </p>
-
-    <div class="surfaces">
-      <div class="surface"><div class="name">Go CLI</div><div class="when now">available</div></div>
-      <div class="surface"><div class="name">GitHub Action</div><div class="when now">available</div></div>
-      <div class="surface"><div class="name">GitLab CI</div><div class="when soon">planned</div></div>
-      <div class="surface"><div class="name">Jenkins</div><div class="when soon">planned</div></div>
-      <div class="surface"><div class="name">pre-commit</div><div class="when now">available</div></div>
-    </div>
     <p class="note">
-      No wrapper for your CI yet? The binary already runs there:
-      <code class="long">3dl check --diff "$BASE" --format sarif</code> works in any runner, and the SARIF goes wherever
-      your platform reads it.
+      Only the lines being committed are gated. Lines already in the repository and untracked files never block
+      a commit, and pre-commit sets unstaged edits aside while the hook runs. Here <code>old.go</code> and
+      <code>draft.go</code> use the avoid word too, but only the staged line is reported:
+    </p>
+<figure class="example" data-example="staged">
+<p class="file-name">.glossary.yml (committed on base)</p>
+<pre data-file=".glossary.yml" data-git="base"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">old.go (committed on base)</p>
+<pre data-file="old.go" data-git="base"><code>var userCount int</code></pre>
+<p class="file-name">signup.go (staged)</p>
+<pre data-file="signup.go" data-git="staged"><code>var users []string</code></pre>
+<p class="file-name">draft.go (not committed)</p>
+<pre data-file="draft.go"><code>var userDraft string</code></pre>
+<p class="command">$ 3dl check --staged</p>
+<pre data-run="3dl check --staged" data-exit="1">signup.go:1:5: "users" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+    <h2 class="sub">Any other CI</h2>
+    <p class="note">
+      Install the binary with <code class="long">go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1</code>,
+      then run <code class="long">3dl check --diff "$BASE" --format sarif</code>. It exits <code>1</code> on
+      Findings and <code>2</code> on an error, and the SARIF goes to standard output.
+    </p>
+    <p class="note">
+      <code>BASE</code> is the commit or ref the change will merge into, such as <code>origin/main</code> or the
+      base SHA your CI provides. Lines are counted from its merge base with <code>HEAD</code>, so clone with
+      enough history to contain that: on a shallow clone, lines the change never touched can be reported. An
+      empty <code>BASE</code> gates the whole tree.
+    </p>
+    <p class="note">GitLab CI, for merge request pipelines:</p>
+<pre><code><span class="c-key">vocabulary:</span>
+  <span class="c-key">image:</span> golang:1.24
+  <span class="c-key">rules:</span>
+    - <span class="c-key">if:</span> $CI_PIPELINE_SOURCE == "merge_request_event"
+  <span class="c-key">variables:</span>
+    <span class="c-key">GIT_DEPTH:</span> 0 <span class="c-com"># full history, for the merge base</span>
+  <span class="c-key">script:</span>
+    - go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
+    - 3dl check --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --format sarif &gt; 3dl.sarif
+  <span class="c-key">artifacts:</span>
+    <span class="c-key">when:</span> always
+    <span class="c-key">paths:</span> [3dl.sarif]</code></pre>
+    <p class="note">
+      Here <code>BASE</code> is <code>CI_MERGE_REQUEST_DIFF_BASE_SHA</code>, the commit the merge request’s diff
+      starts from. In merged results pipelines, use <code>CI_MERGE_REQUEST_TARGET_BRANCH_SHA</code> instead.
     </p>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="output.html">← Output formats</a>
