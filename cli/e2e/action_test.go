@@ -355,3 +355,91 @@ func atoi(t *testing.T, s string) int {
 	}
 	return n
 }
+
+// TestActionGateOutputFile covers the output-file input (#66): the report goes
+// to that file, the exit code stays, and the shallow-clone annotations stay in
+// the log, so the file is a clean report to upload.
+func TestActionGateOutputFile(t *testing.T) {
+	bash := needBash(t)
+	script := gateScript(t)
+
+	// The simulation cannot evaluate ${{ }}, so pin how the input reaches it.
+	data, err := os.ReadFile("../../github-action/action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var action struct {
+		Inputs map[string]any
+		Runs   struct {
+			Steps []struct{ Env map[string]string }
+		}
+	}
+	if err := yaml.Unmarshal(data, &action); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := action.Inputs["output-file"]; !ok {
+		t.Error("action.yml declares no output-file input")
+	}
+	wired := false
+	for _, s := range action.Runs.Steps {
+		wired = wired || s.Env["OUTPUT_FILE"] == "${{ inputs.output-file }}"
+	}
+	if !wired {
+		t.Error("no step sets OUTPUT_FILE to ${{ inputs.output-file }}")
+	}
+
+	origin := prOrigin(t, false)
+	const report = "3dl report.sarif" // a space: the path must be quoted
+	cases := []struct {
+		name                        string
+		base, format, extra, output string
+		code                        int
+		file                        []string // in the report
+		log                         string   // on stdout; empty means stdout is empty
+	}{
+		{name: "findings", base: "release/1.x", format: "sarif", output: report, code: 1,
+			file: []string{`"uri": "pr.go"`}},
+		{name: "no findings", base: "release/1.x", format: "text", extra: "--glossary quiet.yml", output: report,
+			file: []string{"No findings."}},
+		{name: "warnings stay in the log", base: "unrelated", format: "sarif", output: report, code: 1,
+			file: []string{`"uri": "old.go"`}, log: "::warning title=3D-Linter::No merge base with "},
+		{name: "3dl error", base: "release/1.x", format: "sarif", extra: "--glossary nope.yml", output: report, code: 2},
+		// The shell's own failure code is 1, which would read as Findings.
+		{name: "unwritable path is an error", base: "release/1.x", format: "sarif", output: "no/such/dir/3dl.sarif", code: 2},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := checkoutPR(t, origin, mergeRef, true)
+			out, errb, code := runIn(t, dir, []string{"RUNNER_TEMP=" + filepath.Dir(bin),
+				"BASE=" + c.base, "FORMAT=" + c.format, "EXTRA=" + c.extra, "OUTPUT_FILE=" + c.output}, bash, "-c", script)
+			if code != c.code {
+				t.Errorf("exit code %d, want %d", code, c.code)
+			}
+			if c.log == "" && out != "" {
+				t.Errorf("stdout = %q, want empty: the report goes to the file", out)
+			}
+			if !strings.Contains(out, c.log) {
+				t.Errorf("stdout lacks %q", c.log)
+			}
+			if c.file != nil {
+				got, err := os.ReadFile(filepath.Join(dir, c.output))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, s := range c.file {
+					if !strings.Contains(string(got), s) {
+						t.Errorf("report lacks %q:\n%s", s, got)
+					}
+				}
+				// Byte for byte what 3dl prints: nothing else ends up in the file.
+				args := append([]string{"check", "--diff", "origin/" + c.base, "--format", c.format}, strings.Fields(c.extra)...)
+				if want, _, _ := runIn(t, dir, nil, bin, args...); string(got) != want {
+					t.Errorf("report differs from a direct 3dl run:\n%s\nwant:\n%s", got, want)
+				}
+			}
+			if t.Failed() {
+				t.Logf("--- stdout ---\n%s--- stderr ---\n%s", out, errb)
+			}
+		})
+	}
+}

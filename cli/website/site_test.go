@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 const root = "../../website"
@@ -247,6 +249,83 @@ func TestEveryRelativeLinkResolves(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The code scanning example runs the Action (#66). It is a workflow, so it cannot run here
+// like the 3dl examples: instead its inputs are held to action.yml and its steps to each other.
+func TestCodeScanningExampleUsesTheAction(t *testing.T) {
+	main := one(t, load(t, "docs/ci.html").all("main"), "<main>")
+	var pre *node
+	inSection := false
+	for _, n := range main.kids {
+		if n.name == "h2" {
+			inSection = squash(strings.Join(blocks(n), " ")) == "Upload SARIF to code scanning"
+		}
+		if inSection && n.name == "pre" && pre == nil {
+			pre = n
+		}
+	}
+	if pre == nil {
+		t.Fatal("no <pre> under the code scanning heading")
+	}
+	text, err := preText(pre)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Uses, Run, If string
+				With          map[string]string
+			}
+		}
+	}
+	if err := yaml.Unmarshal([]byte(text), &workflow); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("../../github-action/action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var action struct{ Inputs map[string]any }
+	if err := yaml.Unmarshal(data, &action); err != nil {
+		t.Fatal(err)
+	}
+
+	report, uploaded := "", false
+	for _, job := range workflow.Jobs {
+		for _, s := range job.Steps {
+			if s.Run != "" {
+				t.Errorf("runs %q by hand; the Action does that", s.Run)
+			}
+			if s.With["fetch-depth"] != "" {
+				t.Error("sets fetch-depth; the Action handles a shallow checkout")
+			}
+			switch {
+			case s.Uses == "RomanosTrechlis/3d-linter/github-action@v1":
+				for input := range s.With {
+					if _, ok := action.Inputs[input]; !ok {
+						t.Errorf("action.yml has no input %q", input)
+					}
+				}
+				if s.With["format"] != "sarif" {
+					t.Errorf("format = %q, want sarif", s.With["format"])
+				}
+				report = s.With["output-file"]
+			case strings.HasPrefix(s.Uses, "github/codeql-action/upload-sarif@"):
+				uploaded = true
+				if report == "" || s.With["sarif_file"] != report {
+					t.Errorf("uploads %q, the Action before it writes %q", s.With["sarif_file"], report)
+				}
+				if !strings.Contains(s.If, "always()") && !strings.Contains(s.If, "!cancelled()") {
+					t.Errorf("if = %q: the upload must also run when the gate fails", s.If)
+				}
+			}
+		}
+	}
+	if !uploaded {
+		t.Error("no upload-sarif step")
+	}
 }
 
 // siteFiles lists website/ by exact name, so a link with the wrong case fails on every OS.

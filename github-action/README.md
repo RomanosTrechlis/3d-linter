@@ -37,7 +37,8 @@ You only need `fetch-depth: 0` when no merge base turns up within those 1,111 le
 | Input | Default | Notes |
 |---|---|---|
 | `base` | the PR base branch | Diff-only mode gates lines added/modified since this ref. Empty (e.g. push builds) → the whole tree is gated. |
-| `format` | `github` | `github` renders inline PR annotations via workflow commands — no code-scanning permissions needed. Use `sarif` if you prefer uploading to code scanning. |
+| `format` | `github` | `github` renders inline PR annotations via workflow commands — no code-scanning permissions needed. Use `sarif` with `output-file` if you prefer uploading to code scanning. |
+| `output-file` | — | Write the report to this path (relative to the workspace; its folder must exist) instead of the step log. The exit code does not change. With `format: github` the annotations go to the file too, so none show on the PR. Needs a release later than v1.2.0. |
 | `args` | — | Extra `3dl check` arguments, e.g. `--strings`. |
 
 Findings exit the step with code 1, which fails the check — that is the gate.

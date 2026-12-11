@@ -13,6 +13,11 @@ inputs:
   format:
     description: "Output format: github (inline PR annotations), text, json, or sarif."
     default: "github"
+  output-file:
+    description: >-
+      Write the report to this path (relative to the workspace) instead of the
+      step log, e.g. a SARIF file for github/codeql-action/upload-sarif.
+    default: ""
   args:
     description: "Extra arguments passed to `3dl check` verbatim (e.g. --strings, --glossary path)."
     default: ""
@@ -40,7 +45,9 @@ runs:
         BASE: ${{ inputs.base }}
         FORMAT: ${{ inputs.format }}
         EXTRA: ${{ inputs.args }}
+        OUTPUT_FILE: ${{ inputs.output-file }}
       run: |
+        set --
         if [ -n "$BASE" ]; then
           base_ref="refs/remotes/origin/$BASE"
           if [ "$(git rev-parse --is-shallow-repository)" != true ]; then
@@ -69,7 +76,10 @@ runs:
                 echo "::warning title=3D-Linter::No merge base with $BASE within 1,111 commits of either tip. Diffing against the tip of $BASE, which can flag lines the base changed after this branch forked. Use fetch-depth: 0 on actions/checkout to fix."
             fi
           fi
-          "$RUNNER_TEMP/3dl" check --diff "origin/$BASE" --format "$FORMAT" $EXTRA
-        else
-          "$RUNNER_TEMP/3dl" check --format "$FORMAT" $EXTRA
+          set -- --diff "origin/$BASE"
         fi
+        # Redirect only now: the annotations above belong in the log, not in the report.
+        if [ -n "$OUTPUT_FILE" ]; then
+          exec >"$OUTPUT_FILE" || exit 2 # the shell's own 1 would read as Findings
+        fi
+        "$RUNNER_TEMP/3dl" check "$@" --format "$FORMAT" $EXTRA
