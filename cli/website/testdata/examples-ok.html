@@ -4,28 +4,33 @@
 <!-- Examples that match what 3dl does. -->
 <figure class="example wide" data-example="finding">
   <figcaption>Highlighting, escapes, a subfolder and a newline after the opening tag.</figcaption>
+  <p class="file-name">.glossary.yml</p>
   <pre data-file=".glossary.yml">
 terms:
   - use: practitioner
     avoid: [user]
 </pre>
+  <p class="file-name">src/signup.go</p>
   <pre data-file="src/signup.go"><code><span class="c-key">package</span> signup
 
 <span class="c-com">// &lt;T&gt; is a user &amp; a &quot;name&quot;.</span>
 type NewUser struct{}</code></pre>
+  <p class="command">$ 3dl check .</p>
   <pre data-run="3dl check ." data-exit="1">src/signup.go:3:13: <span class="c-err">"user"</span> is on the avoid list — use "practitioner" [vocab] (also 4)
 1 finding(s)</pre>
+  <p class="outcome">✗ fail · exit 1</p>
 </figure>
 
 <figure class="example" data-example="clean">
+  <p class="file-name">.glossary.yml</p>
   <pre data-file=".glossary.yml">
 terms:
   - use: practitioner
     avoid: [user]
 </pre>
-  <div><pre data-run="3dl check" data-exit="0">
+  <div><p class="command">$ 3dl check</p><pre data-run="3dl check" data-exit="0">
 No findings.
-</pre></div>
+</pre><p class="outcome">✓ pass · exit 0</p></div>
 </figure>
 </body>
 </html>

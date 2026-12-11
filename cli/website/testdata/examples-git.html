@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<body>
+<!-- Examples on a git repo: data-git="base" is committed and tagged base, data-git="staged" is
+     added after that commit, and a file without data-git stays uncommitted. -->
+<figure class="example" data-example="diff">
+  <p class="file-name">.glossary.yml (committed on base)</p>
+  <pre data-file=".glossary.yml" data-git="base">
+terms:
+  - use: practitioner
+    avoid: [user]
+</pre>
+  <p class="file-name">a.go (committed on base)</p>
+  <pre data-file="a.go" data-git="base">// user, committed before this change</pre>
+  <p class="file-name">a.go (not committed)</p>
+  <pre data-file="a.go">// user, committed before this change
+// user, new in this change</pre>
+  <p class="command">$ 3dl check --diff base</p>
+  <pre data-run="3dl check --diff base" data-exit="1">a.go:2:4: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+  <p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+<figure class="example" data-example="staged">
+  <p class="file-name">.glossary.yml (committed on base)</p>
+  <pre data-file=".glossary.yml" data-git="base">
+terms:
+  - use: practitioner
+    avoid: [user]
+</pre>
+  <p class="file-name">sub/staged.go (staged)</p>
+  <pre data-file="sub/staged.go" data-git="staged">// user, added to the index</pre>
+  <p class="file-name">untracked.go (not committed)</p>
+  <pre data-file="untracked.go">// user, never added</pre>
+  <p class="command">$ 3dl check --staged</p>
+  <pre data-run="3dl check --staged" data-exit="1">sub/staged.go:1:4: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+  <p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+<figure class="example" data-example="nothing-on-base">
+  <p class="file-name">.glossary.yml (not committed)</p>
+  <pre data-file=".glossary.yml">
+terms:
+  - use: practitioner
+    avoid: [user]
+</pre>
+  <p class="file-name">a.go (staged)</p>
+  <pre data-file="a.go" data-git="staged">// user</pre>
+  <p class="command">$ 3dl check --diff base</p>
+  <pre data-run="3dl check --diff base" data-exit="1">a.go:1:4: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+  <p class="outcome">✗ fail · exit 1</p>
+</figure>
+</body>
+</html>

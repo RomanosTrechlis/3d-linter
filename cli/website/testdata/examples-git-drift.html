@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<body>
+<!-- A diff example that claims the old line is reported: 3dl reports the new one. -->
+<figure class="example" data-example="old-line">
+  <p class="file-name">.glossary.yml (committed on base)</p>
+  <pre data-file=".glossary.yml" data-git="base">
+terms:
+  - use: practitioner
+    avoid: [user]
+</pre>
+  <p class="file-name">a.go (committed on base)</p>
+  <pre data-file="a.go" data-git="base">// user</pre>
+  <p class="file-name">a.go (not committed)</p>
+  <pre data-file="a.go">// user
+// user</pre>
+  <p class="command">$ 3dl check --diff base</p>
+  <pre data-run="3dl check --diff base" data-exit="1">a.go:1:4: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+  <p class="outcome">✗ fail · exit 1</p>
+</figure>
+</body>
+</html>

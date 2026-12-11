@@ -52,8 +52,8 @@
       Deterministic, offline, sub-second.
     </p>
     <div class="cta">
-      <a class="btn primary" href="docs/index.html">Gate a repo in 15 minutes</a>
-      <a class="btn ghost" href="https://github.com/RomanosTrechlis/3d-linter">Source</a>
+      <a class="btn primary" href="docs/index.html">Get started</a>
+      <a class="btn ghost" href="docs/index.html">Read the docs</a>
     </div>
   </div>
 </div>
@@ -90,7 +90,8 @@
           <span class="step">1 — declare</span>
           <h3>Write the glossary</h3>
           <p>Canonical terms, the synonyms to avoid, and the reason — versioned and code-reviewed like everything else.</p>
-<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+<p class="file-name">.glossary.yml (committed on base)</p>
+<pre data-file=".glossary.yml" data-git="base"><code><span class="c-key">terms:</span>
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user, customer]
     <span class="c-key">reason:</span> <span class="c-str">'"user" is too
@@ -100,12 +101,21 @@
         <div class="card">
           <span class="step">2 — gate</span>
           <h3>Fail the PR, precisely</h3>
-          <p>Only lines the PR introduces are gated. Pre-existing code never turns red. In CI that is <code>3dl check --diff BASE</code>; the example below scans a whole folder.</p>
-<pre data-file="signup.go"><code><span class="c-key">package</span> signup
+          <p>Only lines the PR introduces are gated. Pre-existing code never turns red.</p>
+<p class="file-name">signup.go (committed on base)</p>
+<pre data-file="signup.go" data-git="base"><code><span class="c-key">package</span> signup
 
 <span class="c-key">type</span> NewUser <span class="c-key">struct</span>{}</code></pre>
-<pre data-run="3dl check ." data-exit="1">signup.go:3:9: "User" is on the avoid list — use "practitioner": "user" is too generic, "customer" implies payment [vocab]
+<p class="file-name">signup.go (not committed)</p>
+<pre data-file="signup.go"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> NewUser <span class="c-key">struct</span>{}
+
+<span class="c-key">var</span> customers []<span class="c-key">string</span></code></pre>
+<p class="command">$ 3dl check --diff base</p>
+<pre data-run="3dl check --diff base" data-exit="1">signup.go:5:5: "customers" is on the avoid list — use "practitioner": "user" is too generic, "customer" implies payment [vocab]
 1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
         </div>
       </figure>
       <div class="card">
@@ -113,11 +123,15 @@
         <h3>Let it accumulate</h3>
         <p>Opt-outs need a written reason, so exceptions stay visible. The glossary grows into a reasoned record of what words mean here.</p>
         <figure class="example" data-example="suppression">
+<p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user]</code></pre>
+<p class="file-name">passport.go</p>
 <pre data-file="passport.go"><code>id := user.ID <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> passport API field</span></code></pre>
+<p class="command">$ 3dl check .</p>
 <pre data-run="3dl check ." data-exit="0">No findings. (1 suppressed)</pre>
+<p class="outcome">✓ pass · exit 0</p>
         </figure>
       </div>
     </div>
@@ -129,7 +143,7 @@
     <h2>Built to survive week one</h2>
     <p class="lead">A linter that is wrong too often gets deleted. Precision beats recall in every v0 decision:</p>
     <ul class="checks">
-      <li><b>Diff-only by default.</b> Installing the gate on a ten-year-old codebase produces zero Findings until someone introduces a term. A full-repo <code>3dl audit</code> is a separate, explicit, advisory command.</li>
+      <li><b>Diff-only on pull requests.</b> The GitHub Action and the workflow <code>3dl init</code> writes gate only the lines a pull request introduces, so installing the gate on a ten-year-old codebase produces zero Findings until someone adds or edits a line with an avoided word. <code>3dl check</code> on its own is a full scan; <code>--diff BASE</code> makes it diff-only. A full-repo <code>3dl audit</code> is a separate, explicit, advisory command.</li>
       <li><b>Exact-token matching only.</b> Case variants and trivial plurals — no stemming, no fuzzy matching, no embeddings deciding whether your build fails.</li>
       <li><b>Suppressions carry reasons.</b> <code>3dl:allow</code> without a written justification doesn't count, and suppression counts stay in the report.</li>
     </ul>
@@ -153,7 +167,7 @@
       <tr>
         <td><b>What</b></td>
         <td>CLI + GitHub Action: avoid-list enforcement on PR diffs, full-repo audit, suppressions, SARIF/JSON output.</td>
-        <td><code>bootstrap</code> drafts a glossary from your codebase; semantic-drift PR comments; maintenance reports.</td>
+        <td>Proposes glossary edits for homonyms.</td>
       </tr>
       <tr>
         <td><b>Blocks merges?</b></td>
@@ -163,7 +177,7 @@
       <tr>
         <td><b>Network</b></td>
         <td>Zero calls. No telemetry, no accounts, no server.</td>
-        <td>Your own LLM API key. Your code never transits ours.</td>
+        <td>Runs on a local model or your organization's own model. Your code never transits ours.</td>
       </tr>
     </table>
     </div>
