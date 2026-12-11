@@ -59,47 +59,240 @@
 
   <main id="main">
     <h1>Writing a glossary</h1>
-    <p class="note">Every field but <code>use</code> is optional:</p>
-<pre><code><span class="c-key">scope:</span>                        <span class="c-com"># globs relative to this file's folder</span>
-  <span class="c-key">include:</span> [<span class="c-str">"src/**"</span>, <span class="c-str">"docs/**"</span>]
-  <span class="c-key">exclude:</span> [<span class="c-str">"**/generated/**"</span>]
-<span class="c-key">terms:</span>
-  - <span class="c-key">use:</span> practitioner
-    <span class="c-key">avoid:</span> [user, customer]
-    <span class="c-key">allow:</span> [<span class="c-str">"user agent"</span>]
-    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic and "customer" implies payment'</span>
-    <span class="c-key">definition:</span> A person following their daily practice.
-    <span class="c-key">scope:</span>
-      <span class="c-key">exclude:</span> [<span class="c-str">"auth/**"</span>]</code></pre>
+    <p class="note">
+      A glossary is a <code>.glossary.yml</code> (or <code>.glossary.yaml</code>) file in your repo. It lists
+      <code>terms</code>, the words your team agreed on, and optionally a <code>scope</code>. A term needs
+      <code>use</code>; its other fields are optional. A misspelled field is an error (exit 2).
+    </p>
     <div class="scroll">
     <table class="ref">
       <tr><th>Field</th><th>Meaning</th></tr>
-      <tr>
-        <td><code>use</code></td>
-        <td>The canonical term. Every Finding names it.</td>
-      </tr>
-      <tr>
-        <td><code>avoid</code></td>
-        <td>The synonyms that fail the gate. Write them in singular: <code>user</code> also catches <code>Users</code> and <code>userId</code>.</td>
-      </tr>
-      <tr>
-        <td><code>allow</code></td>
-        <td>Allowed phrases, such as <code>"user agent"</code>: this term’s avoid words are fine inside them. They match in comments, Markdown and identifiers (inside a longer one too) and across a line wrap, with the plural on the last word; words on one line must be one byte apart, so markup or a curly apostrophe breaks a phrase, and so does a suffix on the last word (<code>user agent-based</code> needs its own phrase). <code>3dl</code> warns about a phrase that has no effect or that is an avoid word itself.</td>
-      </tr>
-      <tr>
-        <td><code>reason</code></td>
-        <td>Why the term was chosen. It appears on the PR annotation.</td>
-      </tr>
-      <tr>
-        <td><code>definition</code></td>
-        <td>What the term means. Shown instead of the reason when there is none.</td>
-      </tr>
-      <tr>
-        <td><code>scope</code></td>
-        <td><code>include</code> and <code>exclude</code> globs (<code>**</code> works). At the top, they choose the files this glossary checks; with <code>include</code>, only matching files are checked, and <code>exclude</code> always wins. On a term, they narrow where that term applies.</td>
-      </tr>
+      <tr><td><code>use</code></td><td>The canonical term. Every Finding names it.</td></tr>
+      <tr><td><code>avoid</code></td><td>The synonyms that fail the gate.</td></tr>
+      <tr><td><code>reason</code></td><td>Why the term was chosen. It is part of the Finding’s message.</td></tr>
+      <tr><td><code>definition</code></td><td>What the term means. Shown in place of the reason when there is none.</td></tr>
+      <tr><td><code>allow</code></td><td>Allowed phrases, in which this term’s avoid words are fine.</td></tr>
+      <tr><td><code>scope</code></td><td>Which files are checked: for the whole glossary, or for one term.</td></tr>
     </table>
     </div>
+
+    <h2 class="sub"><code>use</code></h2>
+    <p class="note">The word to write. A term of one or two words may contain an avoid word and is not flagged for it, in prose or in identifiers, as <code>vice mark</code> does below. A longer term passes only as a whole identifier: with <code>use: bill of lading</code> and <code>avoid: [bill]</code>, <code>billOfLading</code> passes, but <code>billOfLadingID</code> and “bill of lading” in prose are flagged. Add the phrase to that term’s <code>allow</code>.</p>
+<figure class="example" data-example="use">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> vice mark
+    <span class="c-key">avoid:</span> [mark]</code></pre>
+<p class="file-name">tally.go</p>
+<pre data-file="tally.go"><code>var viceMark int // one vice mark per lapse
+var mark int</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">tally.go:2:5: "mark" is on the avoid list — use "vice mark" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+    <h2 class="sub"><code>avoid</code></h2>
+    <p class="note">
+      The words not to write. List them in singular: plurals, other casings and words inside identifiers
+      match too. An avoid word is never reduced to a singular, so
+      <code>3dl</code> warns about one that ends in a single <code>s</code>. See <a href="matching.html">How matching works</a>.
+    </p>
+<figure class="example" data-example="avoid">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user, customer]</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>var users []string
+var userID int
+// Customers sign up here.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">signup.go:1:5: "users" is on the avoid list — use "practitioner" [vocab] (also 2)
+signup.go:3:4: "Customers" is on the avoid list — use "practitioner" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+    <h2 class="sub"><code>reason</code> and <code>definition</code></h2>
+    <p class="note">
+      Whoever gets a Finding reads one of these, so say why the word is wrong. The <code>reason</code> is
+      shown when there is one, otherwise the <code>definition</code>.
+    </p>
+<figure class="example" data-example="reason-definition">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]
+    <span class="c-key">reason:</span> '"user" is too generic'
+    <span class="c-key">definition:</span> A person following their daily practice.
+  - <span class="c-key">use:</span> practice
+    <span class="c-key">avoid:</span> [habit]
+    <span class="c-key">definition:</span> One virtue worked on every day.</code></pre>
+<p class="file-name">notes.md</p>
+<pre data-file="notes.md"><code>Each user picks a habit.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">notes.md:1:6: "user" is on the avoid list — use "practitioner": "user" is too generic [vocab]
+notes.md:1:19: "habit" is on the avoid list — use "practice": One virtue worked on every day. [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+    <h2 class="sub">Allowed phrases: <code>allow</code></h2>
+    <p class="note">
+      Sometimes an avoid word is right in one fixed wording: a team that says “hook” avoids “callback”, yet
+      a “callback function” may be any function the caller passes in. List the phrase on its term. It is
+      matched in any casing, in comments, Markdown and identifiers and across a line wrap, with the plural
+      on its last word.
+    </p>
+<figure class="example" data-example="allowed-phrase">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> hook
+    <span class="c-key">avoid:</span> [callback]
+    <span class="c-key">allow:</span> ["callback function"]</code></pre>
+<p class="file-name">events.go</p>
+<pre data-file="events.go"><code>// Pass any callback function to Sort.
+var callbackFunctions []func()
+var onSaveCallback func()</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">events.go:3:11: "Callback" is on the avoid list — use "hook" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+    <p class="note">
+      Add a phrase when the same wording keeps appearing and your team would never change it. For a single
+      line, use a <a href="suppressions.html">suppression</a> with its reason; for a whole folder, use a
+      <code>scope</code>. An allowed phrase covers only its own term’s avoid words.
+    </p>
+    <ul class="checks notes">
+      <li>In prose, two words on one line must be one byte apart, so markup, a double space or a curly apostrophe breaks a phrase.</li>
+      <li>So does a suffix on the last word: <code>user agent-based</code> needs its own entry besides <code>user agent</code>.</li>
+      <li><code>3dl</code> warns about a phrase that has no effect, and about one that is the avoid word itself.</li>
+    </ul>
+
+    <h2 class="sub"><code>scope</code></h2>
+    <p class="note">
+      <code>include</code> and <code>exclude</code> are lists of globs, relative to the folder that holds the
+      glossary. <code>*</code> stays inside one folder and <code>**</code> crosses folders. With an
+      <code>include</code>, only matching files are checked, and <code>exclude</code> always wins.
+    </p>
+    <p class="note">
+      At the top of the file, <code>scope</code> chooses the files the glossary checks. Below,
+      <code>src/generated/api.go</code> is included and excluded, so it is not checked, and
+      <code>tools/seed.go</code> is not included.
+    </p>
+<figure class="example" data-example="glossary-scope">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">scope:</span>
+  <span class="c-key">include:</span> ["src/**"]
+  <span class="c-key">exclude:</span> ["**/generated/**"]
+<span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]</code></pre>
+<p class="file-name">src/signup.go</p>
+<pre data-file="src/signup.go"><code>var user string</code></pre>
+<p class="file-name">src/generated/api.go</p>
+<pre data-file="src/generated/api.go"><code>var user string</code></pre>
+<p class="file-name">tools/seed.go</p>
+<pre data-file="tools/seed.go"><code>var user string</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">src/signup.go:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+    <p class="note">
+      On a term, <code>scope</code> narrows where that term applies, inside the glossary’s scope: it cannot
+      add files back. Here “user” is fine under <code>src/auth/</code> and outside <code>src/</code>, while
+      “client” is checked everywhere.
+    </p>
+<figure class="example" data-example="term-scope">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]
+    <span class="c-key">scope:</span>
+      <span class="c-key">include:</span> ["src/**"]
+      <span class="c-key">exclude:</span> ["src/auth/**"]
+  - <span class="c-key">use:</span> customer
+    <span class="c-key">avoid:</span> [client]</code></pre>
+<p class="file-name">src/signup.go</p>
+<pre data-file="src/signup.go"><code>var user string</code></pre>
+<p class="file-name">src/auth/token.go</p>
+<pre data-file="src/auth/token.go"><code>var user, client string</code></pre>
+<p class="file-name">tools/seed.go</p>
+<pre data-file="tools/seed.go"><code>var user string</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">src/auth/token.go:1:11: "client" is on the avoid list — use "customer" [vocab]
+src/signup.go:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+
+    <h2 class="sub">Several glossaries</h2>
+    <p class="note">
+      A monorepo can hold one glossary per project. The nearest one above a file owns it, alone: terms are
+      not inherited, and a file that its own glossary excludes is not checked by a higher one. Below,
+      <code>billing/</code> has its own language, and nothing checks <code>billing/legacy/</code>.
+    </p>
+<figure class="example" data-example="monorepo">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]</code></pre>
+<p class="file-name">billing/.glossary.yml</p>
+<pre data-file="billing/.glossary.yml"><code><span class="c-key">scope:</span>
+  <span class="c-key">exclude:</span> ["legacy/**"]
+<span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> customer
+    <span class="c-key">avoid:</span> [client]</code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code>var user, client string</code></pre>
+<p class="file-name">billing/invoice.go</p>
+<pre data-file="billing/invoice.go"><code>var user, client string</code></pre>
+<p class="file-name">billing/legacy/export.go</p>
+<pre data-file="billing/legacy/export.go"><code>var user, client string</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">billing/invoice.go:1:11: "client" is on the avoid list — use "customer" [vocab]
+signup.go:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+    <p class="note">
+      <code>3dl</code> looks for glossaries inside the folder you check, not above it, so run it from the
+      repo root. Glossaries inside <a href="matching.html">skipped folders</a>, such as
+      <code>vendor</code>, are not read.
+    </p>
+    <p class="note">
+      To share one glossary between projects, make each project’s <code>.glossary.yml</code> a symlink to
+      the shared file. It is the one kind of symlink <code>3dl</code> follows. The globs are relative to the
+      folder that holds the link, not the target, and a broken link is an error. On Windows, git needs
+      symlink support (<code>core.symlinks</code>); without it the link is checked out as a text file that
+      does not load.
+    </p>
+
+    <h2 class="sub">Choosing avoid words</h2>
+    <p class="note">
+      Matching compares words, not meanings, so an avoid word with several meanings flags lines nobody wants
+      changed. In our audits of open-source repos, these were noisy:
+    </p>
+    <ul class="checks notes">
+      <li><b><code>client</code></b>, in an HTTP library: <code>client_cert</code>, <code>http.client</code>, “client error”, TLS client certificates.</li>
+      <li><b><code>interface</code></b>, for “trait” in a Rust book: APIs, FFI and user interfaces.</li>
+      <li><b><code>crash</code></b>, for “panic”: servers and C programs crash without panicking.</li>
+      <li><b><code>container</code></b>, for “store”: a DOM element and CSS class names.</li>
+    </ul>
+    <p class="note">
+      The method and the numbers are in the
+      <a href="https://github.com/RomanosTrechlis/3d-linter/blob/master/cli/e2e/testdata/precision/README.md">precision baseline</a>.
+      What follows from it:
+    </p>
+    <ul class="checks notes">
+      <li><b>Prefer words that only mean the wrong thing in your domain.</b> If a word also has an honest use in your code, leave it out, or expect to maintain exceptions.</li>
+      <li><b>Narrow with a scope</b> when the word is wrong in one part of the repo only.</li>
+      <li><b>List other plurals by hand.</b> Only English <code>s</code>, <code>es</code> and <code>ies</code> are added for you, so add irregular plurals and those of other languages, such as <code>[πελάτης, πελάτες]</code>.</li>
+      <li><b>Audit before you gate.</b> <code>3dl audit</code> lists every Finding in the repo and exits 0. Read them, then adjust the glossary.</li>
+    </ul>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="index.html">← Getting started</a>
       <a rel="next" href="matching.html">How matching works →</a>
