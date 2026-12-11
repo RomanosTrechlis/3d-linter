@@ -74,7 +74,9 @@
     <h2 class="sub">One Finding per avoid word per file</h2>
     <p class="note">
       A Finding is one avoid word in one file: it covers every line that uses the word, with plurals,
-      sub-words and casing folded in. Its first occurrence is the anchor. Every format shows a Finding
+      sub-words and casing folded in. Its first occurrence is the anchor. When only some of those lines carry <code>3dl:allow</code>, they make a
+      second, suppressed Finding for the same word and file, and each of the two has only its own lines
+      and is counted once. Every format shows a Finding
       once, and the counts count Findings, not lines. With <code>--diff</code> or <code>--staged</code> a
       Finding covers only the changed lines, so its anchor is the first of those.
     </p>
@@ -226,7 +228,7 @@ Every user starts here.</code></pre>
       <tr><td><code>col</code></td><td>The anchor’s column, from 1, counted in bytes.</td></tr>
       <tr><td><code>match</code></td><td>The anchor’s word as written in the file, such as <code>User</code>.</td></tr>
       <tr><td><code>use</code></td><td>The canonical term to use instead.</td></tr>
-      <tr><td><code>reason</code></td><td>The term’s <code>reason</code> from the glossary. Left out when it has none.</td></tr>
+      <tr><td><code>reason</code></td><td>The term’s <code>reason</code> from the glossary, or its <code>definition</code> when there is no reason. Left out only when the term has neither.</td></tr>
       <tr><td><code>rule</code></td><td>The check that reported it: <code>vocab</code>.</td></tr>
       <tr><td><code>note</code></td><td>Something to know about a suppression, such as one ignored for lack of a reason. Left out otherwise.</td></tr>
       <tr><td><code>suppress_reason</code></td><td>The reason written after <code>--</code> at the anchor. Only on suppressed Findings.</td></tr>
