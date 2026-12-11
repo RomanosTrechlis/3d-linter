@@ -3,13 +3,18 @@ package website
 // Every example on the site is input plus outcome, and these tests prove it (#49):
 //
 //	<figure class="example" data-example="name">
+//	  <p class="file-name">.glossary.yml</p>
 //	  <pre data-file=".glossary.yml">…</pre>
+//	  <p class="file-name">signup.go</p>
 //	  <pre data-file="signup.go">…</pre>
+//	  <p class="command">$ 3dl check .</p>
 //	  <pre data-run="3dl check ." data-exit="1">…exact output…</pre>
+//	  <p class="outcome">✗ fail · exit 1</p>
 //	</figure>
 //
 // The files go into an empty temp dir, the command runs there with a 3dl built from this
 // module, and stdout and stderr together must equal the data-run text, byte for byte.
+// The <p> elements are what a reader sees, so they must say what the attributes say (#64).
 // data-git on a file makes the dir a git repo (#60): "base" is committed and tagged base,
 // "staged" is added after that commit, and a file without data-git stays uncommitted.
 
@@ -67,6 +72,13 @@ type example struct {
 	output       string
 }
 
+// inGit says whether the example's dir is a git repo.
+func (e example) inGit() bool { return len(e.base)+len(e.staged) > 0 }
+
+func hasClass(n *node, class string) bool {
+	return slices.Contains(strings.Fields(n.attr["class"]), class)
+}
+
 // pageExamples reads the examples under doc, and says what is wrong with the blocks that
 // cannot be verified. Anything that looks like an example must be one, so that a typo does
 // not leave it unchecked.
@@ -74,7 +86,7 @@ func pageExamples(page string, doc *node) (out []example, problems []error) {
 	names := map[string]bool{}
 	checked := map[*node]bool{}
 	for _, fig := range doc.all("figure") {
-		if !slices.Contains(strings.Fields(fig.attr["class"]), "example") {
+		if !hasClass(fig, "example") {
 			continue
 		}
 		checked[fig] = true
@@ -163,7 +175,61 @@ func parseExample(page string, fig *node) (example, error) {
 	if runs != 1 {
 		return e, fmt.Errorf("want exactly one <pre data-run>, got %d", runs)
 	}
-	return e, nil
+	return e, checkLabels(fig, e)
+}
+
+// checkLabels holds the visible text to the attributes: a file name right before each
+// data-file <pre>, the command right before the data-run one and the outcome right after it.
+func checkLabels(fig *node, e example) error {
+	used := map[*node]bool{}
+	for _, parent := range fig.find(func(*node) bool { return true }) {
+		kids := slices.DeleteFunc(slices.Clone(parent.kids), func(n *node) bool { return n.name == "" })
+		for i, pre := range kids {
+			if pre.name != "pre" {
+				continue
+			}
+			check := func(j int, class, what, where, want string) error {
+				if j < 0 || j >= len(kids) || !hasClass(kids[j], class) {
+					return fmt.Errorf("no <p class=%q>%s</p> right %s its <pre>", class, want, where)
+				}
+				used[kids[j]] = true
+				if got := squash(strings.Join(blocks(kids[j]), " ")); got != squash(want) {
+					return fmt.Errorf("the %s says %q, the attributes say %q", what, got, want)
+				}
+				return nil
+			}
+			if file, ok := pre.attr["data-file"]; ok {
+				if e.inGit() {
+					file += map[string]string{"base": " (committed on base)", "staged": " (staged)", "": " (not committed)"}[pre.attr["data-git"]]
+				}
+				if err := check(i-1, "file-name", "file name", "before", file); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := check(i-1, "command", "command line", "before", "$ "+pre.attr["data-run"]); err != nil {
+				return err
+			}
+			outcome := fmt.Sprintf("exit %d", e.exit)
+			switch e.exit {
+			case 0:
+				outcome = "✓ pass · " + outcome
+			case 1:
+				outcome = "✗ fail · " + outcome
+			}
+			if err := check(i+1, "outcome", "outcome label", "after", outcome); err != nil {
+				return err
+			}
+		}
+	}
+	for _, class := range []string{"file-name", "command", "outcome"} {
+		for _, n := range fig.find(func(n *node) bool { return hasClass(n, class) }) {
+			if !used[n] {
+				return fmt.Errorf("<p class=%q> %q labels no <pre>", class, squash(strings.Join(blocks(n), " ")))
+			}
+		}
+	}
+	return nil
 }
 
 // preText is the text of a <pre> as a browser shows it: a newline right after the opening
@@ -217,7 +283,7 @@ func runExample(t *testing.T, e example) (string, int) {
 		}
 	}
 	write(e.base)
-	if len(e.base)+len(e.staged) > 0 {
+	if e.inGit() {
 		git("init", "-q")
 		git("add", "-A", "-f")
 		git("-c", "user.name=3dl", "-c", "user.email=3dl@example.invalid", "commit", "-q", "--allow-empty", "-m", "base")

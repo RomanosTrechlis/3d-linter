@@ -26,12 +26,16 @@ Every example is input plus its exact outcome, and
 
 ```html
 <figure class="example" data-example="plural">
+<p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code>terms:
   - use: practitioner
     avoid: [user]</code></pre>
+<p class="file-name">signup.go</p>
 <pre data-file="signup.go"><code>var users []string</code></pre>
+<p class="command">$ 3dl check .</p>
 <pre data-run="3dl check ." data-exit="1">signup.go:1:5: "users" is on the avoid list — use "practitioner" [vocab]
 1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
 </figure>
 ```
 
@@ -49,13 +53,20 @@ The block:
   uncommitted).
 - `data-run` starts with `3dl` and is split on spaces: no quotes, pipes or other shell characters.
 - `data-exit` is the exit code: 0 clean, 1 findings, 2 error.
+- What a reader sees is typed as real text, and the test fails when it disagrees with the
+  attributes. Each goes in the same parent as its `<pre>`, right next to it:
+  - `<p class="file-name">` before each `data-file`: the path. In a `data-git` example it ends in
+    ` (committed on base)`, ` (staged)` or, for a file without `data-git`, ` (not committed)`.
+  - `<p class="command">` before the `data-run`: `$ ` and the command.
+  - `<p class="outcome">` after the `data-run`: `✓ pass · exit 0`, `✗ fail · exit 1` or `exit 2`.
 - Only `<code>` and `<span>` go inside a `<pre>`. Write `<` as `&lt;`.
 - The text counts byte for byte: a newline right after `<pre>` is dropped and a final newline is
   added. So don't indent the content or `</pre>`.
 - Entities are decoded only with their `;`: numeric ones (`&#10003;`), `&apos;` and the HTML 4
   names (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&mdash;`). A newer name such as `&check;`, or `&lt`
   with no `;`, stays as typed in the test although a browser decodes it. Type the character itself.
-- Other elements, such as `<div>` or `<figcaption>`, may wrap the `<pre>`s. Figures don't nest.
+- Other elements, such as `<div>`, may wrap a `<pre>` with its `<p>`s, and a `<figcaption>` may be
+  added. Figures don't nest.
 - `data-file`, `data-run` and `data-exit` outside such a figure fail the test.
 
 The harness:
@@ -67,8 +78,7 @@ The harness:
   `base` commit. Git reads no global or system config.
 - `3dl --version` can't be an example: what it prints changes with each commit.
 
-`site.css` draws the file names, the command and the pass or fail label from these attributes, so
-don't type them again in the HTML. To get an example's output, write the block with any output, run
+To get an example's output, write the block with any output, run
 the test and copy the "actual" lines:
 
 ```sh
