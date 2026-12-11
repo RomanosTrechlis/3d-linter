@@ -59,15 +59,169 @@
 
   <main id="main">
     <h1>Getting started</h1>
-    <p class="lead">One command scaffolds the glossary and the workflow; the first PR is gated minutes later.</p>
-<pre><code><span class="c-com"># install</span>
-go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
+    <p class="lead">From nothing to a gated pull request: install, scaffold, write one Term, and see what fails and what passes.</p>
 
-<span class="c-com"># scaffold .glossary.yml + .github/workflows/3dl.yml</span>
-3dl init
+    <h2 class="sub">1. Install</h2>
+    <p>
+      You need <a href="https://go.dev/dl/">Go</a> 1.24.3 or newer: <code>3dl</code> is installed from source, and no
+      prebuilt binaries are published. Go 1.21 or later downloads the newer version automatically, unless
+      <code>GOTOOLCHAIN=local</code> is set (some distro packages set it by default).
+    </p>
+<pre><code>go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1</code></pre>
+    <p class="note">Check which version you got:</p>
+<pre><code>3dl --version</code></pre>
+    <p class="note">
+      It prints a line such as <code>3dl version v1.1.0</code>. If your shell cannot find
+      <code>3dl</code>, add the <code>bin</code> folder under <code class="long">go env GOPATH</code> to your
+      <code>PATH</code>.
+    </p>
 
-<span class="c-com"># check locally, exactly like CI will</span>
-3dl check --diff main</code></pre>
+    <h2 class="sub">2. Scaffold the glossary and the workflow</h2>
+    <p>At the root of your repository:</p>
+    <figure class="example" data-example="init">
+<p class="command">$ 3dl init</p>
+<pre data-run="3dl init" data-exit="0">created .glossary.yml
+created .github/workflows/3dl.yml
+
+Next: put your real terms in .glossary.yml, then open a PR — the gate does the rest.</pre>
+<p class="outcome">✓ pass · exit 0</p>
+    </figure>
+    <p class="note">A file that is already there is left alone. <code>.glossary.yml</code> starts with one example Term:</p>
+<pre><code><span class="c-com"># .glossary.yml — your team's domain language, enforced by 3dl.
+# Every term: a canonical name (use), forbidden synonyms (avoid),
+# and ideally a reason — the reason is what shows up in PR annotations.</span>
+<span class="c-key">scope:</span>
+  <span class="c-key">exclude:</span>
+    - <span class="c-str">"**/generated/**"</span>
+<span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner <span class="c-com"># example — replace with your own domain terms</span>
+    <span class="c-key">avoid:</span> [user, customer]
+    <span class="c-key">definition:</span> A person following their daily practice.
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic and "customer" implies payment'</span></code></pre>
+    <p class="note">And <code>.github/workflows/3dl.yml</code> runs the gate on every pull request:</p>
+<pre><code><span class="c-key">name:</span> vocabulary gate
+<span class="c-key">on:</span>
+  <span class="c-key">pull_request:</span>
+<span class="c-key">jobs:</span>
+  <span class="c-key">3dl:</span>
+    <span class="c-key">runs-on:</span> ubuntu-latest
+    <span class="c-key">steps:</span>
+      - <span class="c-key">uses:</span> actions/checkout@v4
+        <span class="c-key">with:</span>
+          <span class="c-key">fetch-depth:</span> 0 <span class="c-com"># full history so diff-only mode can find the merge base</span>
+      <span class="c-com"># v1 follows the latest v1.x release; pin @v1.0.0 or a commit SHA to freeze it</span>
+      - <span class="c-key">uses:</span> RomanosTrechlis/3d-linter/github-action@v1</code></pre>
+
+    <h2 class="sub">3. Write your first Term and check</h2>
+    <p>
+      A Term is one concept: the name to <code>use</code> and the synonyms to <code>avoid</code>. Replace
+      the example with one of your own. Here the team says “practitioner”, never “user”, and the code
+      has not caught up:
+    </p>
+    <figure class="example" data-example="first-check">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic'</span></code></pre>
+<p class="file-name">signup.go</p>
+<pre data-file="signup.go"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> User <span class="c-key">struct</span>{}</code></pre>
+<p class="command">$ 3dl check</p>
+<pre data-run="3dl check" data-exit="1">signup.go:3:6: "User" is on the avoid list — use "practitioner": "user" is too generic [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <p class="note">
+      A Finding reads <code>file:line:column</code>, the word as written, the Term to use instead and its
+      reason. Exit code <code>0</code> is clean, <code>1</code> means Findings, <code>2</code> an error.
+    </p>
+
+    <h2 class="sub">4. Open the first pull request</h2>
+    <p>
+      Commit <code>.glossary.yml</code> and the workflow on a branch, push it and open a pull request.
+      The action runs <code>3dl check --diff</code> against the pull request’s base branch, with
+      <code>--format github</code>. If the same pull request adds <code>signup.go</code>, you can see
+      what CI will print before you push (<code>base</code> stands for your base branch, such as
+      <code>main</code>):
+    </p>
+    <figure class="example" data-example="first-pr">
+<p class="file-name">.glossary.yml (staged)</p>
+<pre data-file=".glossary.yml" data-git="staged"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic'</span></code></pre>
+<p class="file-name">signup.go (staged)</p>
+<pre data-file="signup.go" data-git="staged"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> User <span class="c-key">struct</span>{}</code></pre>
+<p class="command">$ 3dl check --diff base --format github</p>
+<pre data-run="3dl check --diff base --format github" data-exit="1">::error file=signup.go,line=3,col=6,title=3D-Linter (vocab)::"User" is on the avoid list — use "practitioner": "user" is too generic
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <p class="note">
+      GitHub turns the <code>::error</code> line into an annotation. In the pull request’s “Files changed”
+      tab, a red box titled <b>3D-Linter (vocab)</b> sits under line 3 of <code>signup.go</code> and says
+      <i>"User" is on the avoid list — use "practitioner": "user" is too generic</i>. The
+      <code>3dl</code> check of the “vocabulary gate” workflow fails. Rename the type, push, and it turns
+      green.
+    </p>
+    <p class="note">
+      A failed check does not block the merge by itself. To make it a gate, require the <code>3dl</code>
+      status check in the branch protection rules (or ruleset) of your base branch.
+    </p>
+
+    <h2 class="sub">Adopting on an existing codebase</h2>
+    <p>
+      There is nothing to clean up first. The pull request gate is diff-only: it reads the lines you add
+      or change, so old code gives zero Findings until someone introduces a term, or edits a line that
+      already has one. Here <code>legacy.go</code> was there before, and a new file is clean:
+    </p>
+    <figure class="example" data-example="adopt-gate">
+<p class="file-name">.glossary.yml (committed on base)</p>
+<pre data-file=".glossary.yml" data-git="base"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]</code></pre>
+<p class="file-name">legacy.go (committed on base)</p>
+<pre data-file="legacy.go" data-git="base"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> User <span class="c-key">struct</span>{}</code></pre>
+<p class="file-name">report.go (not committed)</p>
+<pre data-file="report.go"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> Report <span class="c-key">struct</span>{}</code></pre>
+<p class="command">$ 3dl check --diff base</p>
+<pre data-run="3dl check --diff base" data-exit="0">No findings.</pre>
+<p class="outcome">✓ pass · exit 0</p>
+    </figure>
+    <p>To see what is already there, without failing anything, run <code>3dl audit</code>:</p>
+    <figure class="example" data-example="adopt-audit">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
+  - <span class="c-key">use:</span> practitioner
+    <span class="c-key">avoid:</span> [user]</code></pre>
+<p class="file-name">legacy.go</p>
+<pre data-file="legacy.go"><code><span class="c-key">package</span> signup
+
+<span class="c-key">type</span> User <span class="c-key">struct</span>{}</code></pre>
+<p class="command">$ 3dl audit</p>
+<pre data-run="3dl audit" data-exit="0">legacy.go:3:6: "User" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✓ pass · exit 0</p>
+    </figure>
+
+    <h2 class="sub">Where to go next</h2>
+    <ul class="checks notes">
+      <li><a href="glossary.html">Writing a glossary</a>: every field, and scope.</li>
+      <li><a href="matching.html">How matching works</a>: what counts as the same word.</li>
+      <li><a href="suppressions.html">Suppressions and exceptions</a>: opting a line out, with a reason.</li>
+      <li><a href="cli.html">CLI reference</a>: commands, flags and exit codes.</li>
+      <li><a href="output.html">Output formats</a>: text, JSON, SARIF and GitHub annotations.</li>
+      <li><a href="ci.html">CI integrations</a>: the GitHub Action, pre-commit and other runners.</li>
+      <li><a href="faq.html">FAQ and troubleshooting</a>.</li>
+    </ul>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="next" href="glossary.html">Writing a glossary →</a>
     </nav>
