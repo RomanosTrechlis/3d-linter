@@ -102,3 +102,24 @@ func TestTextAndUnknownFormat(t *testing.T) {
 		t.Errorf("unknown format must fail and list the valid ones, got %v", err)
 	}
 }
+
+// SARIF 3.4.3: artifactLocation.uri is a URI reference, not a raw path (#62).
+func TestSarifURIIsPercentEncoded(t *testing.T) {
+	for path, want := range map[string]string{
+		"dir/a b#c%d.go":   "dir/a%20b%23c%25d.go",
+		"ελ/é.go":          "%CE%B5%CE%BB/%C3%A9.go",
+		"c:x/y z.go":       "./c:x/y%20z.go", // else "c" reads as a URI scheme
+		"c:x":              "./c:x",
+		"dir/c:x.go":       "dir/c:x.go",
+		"cli/pkg/a_b-c.go": "cli/pkg/a_b-c.go",
+	} {
+		f := group(engine.Location{Line: 1, Col: 2}, engine.Location{Line: 3, Col: 4})
+		f.File = path
+		got := sarifResults(t, engine.Result{Findings: []engine.Finding{f}})[0]
+		for name, ls := range map[string][]loc{"locations": got.Locations, "relatedLocations": got.RelatedLocations} {
+			if len(ls) != 1 || ls[0].PhysicalLocation.ArtifactLocation.URI != want {
+				t.Errorf("%q: %s = %q, want uri %q", path, name, where(ls), want)
+			}
+		}
+	}
+}
