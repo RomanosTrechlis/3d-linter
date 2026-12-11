@@ -59,25 +59,281 @@
 
   <main id="main">
     <h1>How matching works</h1>
-    <ul class="checks notes">
-      <li><b>Identifiers and prose.</b> <code>camelCase</code>, <code>snake_case</code>, <code>kebab-case</code> and <code>PascalCase</code> names are split into words, and joined forms match too: avoiding <code>signup</code> flags <code>signUp</code> and <code>sign_up</code>. Comments and Markdown are checked as prose.</li>
-      <li><b>Plurals, never stems.</b> Case variants and English plurals (<code>s</code>, <code>es</code>, <code>ies</code>) match. An avoid word is never shortened, so <code>avoid: [news]</code> does not catch <code>new</code>. For other languages, list the plural forms yourself.</li>
-      <li><b>A reserved word is never flagged in its own language.</b> A bare occurrence of a word that Go, TypeScript/JavaScript, Python, Java or C# reserves (<code>switch</code>, <code>lambda</code>, <code>class</code>) is not a Finding in that language’s files: it is syntax, and nobody can rename it. Sub-words of an identifier (<code>switchMode</code>) and names with <code>_</code> or <code>$</code> attached (<code>lambda_</code>, <code>$class</code>) are still flagged. When an avoid word is a reserved word of a language your repo contains, <code>3dl</code> prints a warning on stderr.</li>
-      <li><b>Multi-word terms match identifiers only.</b> <code>avoid: [end user]</code> flags <code>endUser</code> and <code>end_user</code>, but not the two words in a comment. <code>3dl</code> warns when an avoid term has several words.</li>
-      <li><b>Your own terms are safe.</b> With <code>use: vice mark</code> and <code>avoid: [mark]</code>, <code>viceMark</code> and “vice mark” pass, while a bare <code>mark</code> fails.</li>
-      <li><b>Any script.</b> Greek, accented Latin and other scripts match, case-insensitively.</li>
-      <li><b>One glossary per project.</b> A <code>.glossary.yml</code> (or <code>.glossary.yaml</code>) can sit in any folder, and the nearest one above a file owns it, so each project in a monorepo keeps its own language. A symlinked glossary is read, so projects can share one.</li>
-    </ul>
+    <p class="note">One section per rule. Each example is the input and the exact output of <code>3dl</code>.</p>
+    <h2 class="sub">Identifiers are split into words</h2>
+    <p class="note">Flagged in all four styles, because <code>camelCase</code>, <code>snake_case</code>, <code>kebab-case</code> and <code>PascalCase</code> names are split and each word is matched.</p>
+    <figure class="example" data-example="split">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">app.js</p>
+<pre data-file="app.js"><code>let getUserName;
+let user_id;
+class UserStore {}</code></pre>
+<p class="file-name">card.css</p>
+<pre data-file="card.css"><code>.user-card {}</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">app.js:1:8: "User" is on the avoid list — use "practitioner" [vocab] (also 2, 3)
+card.css:1:2: "user" is on the avoid list — use "practitioner" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Joined forms match</h2>
+    <p class="note"><code>signUp</code>, <code>sign_up</code> and <code>SignUp</code> are flagged for <code>signup</code> because the whole name, joined, is the avoid word; <code>signUpForm</code> passes, because neither the whole name nor any one of its words is.</p>
+    <figure class="example" data-example="joined">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: registration
+    avoid: [signup]</code></pre>
+<p class="file-name">form.js</p>
+<pre data-file="form.js"><code>let signUp;
+let sign_up;
+class SignUp {}
+let signUpForm;</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">form.js:1:5: "signUp" is on the avoid list — use "registration" [vocab] (also 2, 3)
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Case and English plurals, never stems</h2>
+    <p class="note"><code>USER</code>, <code>boxes</code> and <code>categories</code> are flagged as case variants and English plurals (<code>s</code>, <code>es</code>, <code>ies</code>), but <code>new</code> passes: an avoid word is never shortened, so <code>news</code> does not catch it. <code>3dl</code> warns about an avoid word ending in <code>s</code> in case it is a plural.</p>
+    <figure class="example" data-example="plurals">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]
+  - use: crate
+    avoid: [box]
+  - use: group
+    avoid: [category]
+  - use: bulletin
+    avoid: [news]</code></pre>
+<p class="file-name">stock.js</p>
+<pre data-file="stock.js"><code>let USER;
+let boxes;
+let categories;
+let newItems;</code></pre>
+<p class="command">$ 3dl check --glossary .glossary.yml .</p>
+<pre data-run="3dl check --glossary .glossary.yml ." data-exit="1">3dl: warning: .glossary.yml: avoid "news" ends in "s" and matches only that exact form — if it is a plural, list the singular (plurals match automatically)
+stock.js:1:5: "USER" is on the avoid list — use "practitioner" [vocab]
+stock.js:2:5: "boxes" is on the avoid list — use "crate" [vocab]
+stock.js:3:5: "categories" is on the avoid list — use "group" [vocab]
+3 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Prose in comments and Markdown</h2>
+    <p class="note">Both are flagged, because comments and Markdown are read word by word, like names.</p>
+    <figure class="example" data-example="prose">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">signup.py</p>
+<pre data-file="signup.py"><code># Ask the user for a name.</code></pre>
+<p class="file-name">README.md</p>
+<pre data-file="README.md"><code>Every user signs up once.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">README.md:1:7: "user" is on the avoid list — use "practitioner" [vocab]
+signup.py:1:11: "user" is on the avoid list — use "practitioner" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Multi-word avoid terms match identifiers only</h2>
+    <p class="note"><code>endUser</code> and <code>end_user</code> are flagged but the two words in the comment are not, because an avoid term of several words is matched only as a joined name. <code>3dl</code> says so in a warning. The command names the glossary with <code>--glossary</code> only to keep the path in the warning short.</p>
+    <figure class="example" data-example="several-words">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [end user]</code></pre>
+<p class="file-name">cart.js</p>
+<pre data-file="cart.js"><code>// The end user pays at checkout.
+let endUser;
+let end_user;</code></pre>
+<p class="command">$ 3dl check --glossary .glossary.yml .</p>
+<pre data-run="3dl check --glossary .glossary.yml ." data-exit="1">3dl: warning: .glossary.yml: avoid "end user" has several words — it matches joined identifiers (end_user, enduser) but not the separate words in prose
+cart.js:2:5: "endUser" is on the avoid list — use "practitioner" [vocab] (also 3)
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Your own Terms are safe</h2>
+    <p class="note">Only the bare <code>mark</code> on the last line is flagged: <code>vice mark</code> is a Term, so <code>mark</code> inside it passes, in a name, in prose and when wrapped across two lines. In prose this covers Terms of up to two words; a longer one is safe only as a whole identifier.</p>
+    <figure class="example" data-example="own-terms">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: vice mark
+    avoid: [mark]</code></pre>
+<p class="file-name">streak.js</p>
+<pre data-file="streak.js"><code>let viceMark;
+// One vice mark per slip. Add the vice
+// mark on the day it happens.
+let mark;</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">streak.js:4:5: "mark" is on the avoid list — use "vice mark" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Reserved words, in their own language</h2>
+    <p class="note">The <code>switch</code> statement and the <code>lambda</code> expression pass, because a bare word that Go, TypeScript/JavaScript, Python, Java or C# reserves is syntax in that language’s files, comments included. <code>switchMode</code> and <code>lambda_</code> are flagged: they are names you chose (so is <code>$class</code>). <code>3dl</code> warns at load time when an avoid word is reserved in a language your repo contains.</p>
+    <figure class="example" data-example="reserved">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: toggle
+    avoid: [switch]
+  - use: handler
+    avoid: [lambda]</code></pre>
+<p class="file-name">mode.go</p>
+<pre data-file="mode.go"><code>package mode
 
-    <h2 class="sub">What is skipped</h2>
+func pick(n int) {
+	switch n {
+	}
+}
+
+var switchMode bool</code></pre>
+<p class="file-name">run.py</p>
+<pre data-file="run.py"><code>run = lambda x: x
+lambda_ = 1</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">3dl: warning: avoid "lambda" is a Python reserved word — it is not flagged in .py files
+3dl: warning: avoid "switch" is a Go reserved word — it is not flagged in .go files
+mode.go:8:5: "switch" is on the avoid list — use "toggle" [vocab]
+run.py:2:1: "lambda" is on the avoid list — use "handler" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">String contents are skipped</h2>
+    <p class="note">Nothing is flagged, because the text inside string literals is not read, including strings that span lines. Python docstrings are the exception: they are documentation, and are checked.</p>
+    <figure class="example" data-example="strings-off">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">help.go</p>
+<pre data-file="help.go"><code>package help
+
+var title = "Hello, user"
+
+var body = `
+Each user gets one account.
+`</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="0">No findings.</pre>
+<p class="outcome">✓ pass · exit 0</p>
+    </figure>
+    <h2 class="sub"><code>--strings</code> turns strings on</h2>
+    <p class="note">The same file is now flagged, because <code>--strings</code> reads string contents too.</p>
+    <figure class="example" data-example="strings-on">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">help.go</p>
+<pre data-file="help.go"><code>package help
+
+var title = "Hello, user"
+
+var body = `
+Each user gets one account.
+`</code></pre>
+<p class="command">$ 3dl check --strings .</p>
+<pre data-run="3dl check --strings ." data-exit="1">help.go:3:21: "user" is on the avoid list — use "practitioner" [vocab] (also 6)
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">Any script</h2>
+    <p class="note"><code>Χρήστης</code> and <code>CAFÉ</code> are flagged, because matching ignores case in every script. <code>χρήστες</code>, <code>ΧΡΗΣΤΗΣ</code> and <code>cafe</code> pass: only English plurals are added, and accents count, so list those forms yourself.</p>
+    <figure class="example" data-example="scripts">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: ασκούμενος
+    avoid: [χρήστης]
+  - use: coffee house
+    avoid: [café]</code></pre>
+<p class="file-name">notes.md</p>
+<pre data-file="notes.md"><code>Ο Χρήστης ξεκινά σήμερα.
+Οι χρήστες και ο ΧΡΗΣΤΗΣ.
+Meet at the CAFÉ, not the cafe.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">notes.md:1:4: "Χρήστης" is on the avoid list — use "ασκούμενος" [vocab]
+notes.md:3:13: "CAFÉ" is on the avoid list — use "coffee house" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">What is not scanned</h2>
+    <p class="note">Only <code>src/app.js</code> is flagged, because nobody writes dependency folders, build output or lockfiles by hand, and changelogs record the past, naming old words on purpose.</p>
+    <figure class="example" data-example="skipped">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">src/app.js</p>
+<pre data-file="src/app.js"><code>let user;</code></pre>
+<p class="file-name">node_modules/lib/index.js</p>
+<pre data-file="node_modules/lib/index.js"><code>let user;</code></pre>
+<p class="file-name">dist/app.js</p>
+<pre data-file="dist/app.js"><code>let user;</code></pre>
+<p class="file-name">app.min.js</p>
+<pre data-file="app.min.js"><code>let user;</code></pre>
+<p class="file-name">yarn.lock</p>
+<pre data-file="yarn.lock"><code>user@^1.0.0:</code></pre>
+<p class="file-name">CHANGELOG.md</p>
+<pre data-file="CHANGELOG.md"><code>Renamed user to practitioner.</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">src/app.js:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
     <ul class="checks notes">
-      <li>Dependency and build folders: <code>node_modules</code>, <code>vendor</code>, <code>dist</code>, <code>build</code>, <code>target</code>, <code>.venv</code> and the like.</li>
-      <li>Binary files, files over 1 MiB, lockfiles, minified files, source maps and SVGs.</li>
-      <li>Changelogs such as <code>CHANGELOG.md</code>, <code>HISTORY.rst</code> or <code>NEWS</code>, which record the past and name old words on purpose.</li>
-      <li>Symlinks, which are never followed (a symlinked glossary is the one exception).</li>
-      <li>The contents of string literals, unless you pass <code>--strings</code>.</li>
-      <li>In diff-only mode, every file the change did not touch.</li>
+      <li><b>Dependency, build and tool folders:</b> <code>node_modules</code>, <code>vendor</code>, <code>dist</code>, <code>build</code>, <code>target</code>, <code>testdata</code>, <code>__pycache__</code>, <code>.venv</code>, <code>venv</code>, <code>.tox</code>, <code>.next</code>, <code>.nuxt</code>, <code>.svelte-kit</code>, <code>.git</code>, <code>.hg</code> and <code>.svn</code>.</li>
+      <li><b>Assets, binary and large files:</b> images, fonts, archives, executables, PDFs and SVGs, any file with a NUL byte near its start, and files over 1 MiB.</li>
+      <li><b>Generated files:</b> lockfiles (<code>go.sum</code>, <code>package-lock.json</code>, <code>yarn.lock</code>, <code>pnpm-lock.yaml</code>, anything ending in <code>.lock</code>), minified files (<code>.min.</code> in the name) and source maps.</li>
+      <li><b>Changelogs:</b> files named <code>CHANGELOG</code>, <code>CHANGES</code>, <code>HISTORY</code>, <code>NEWS</code>, <code>RELEASES</code>, <code>RELEASE-NOTES</code> or <code>RELEASE_NOTES</code>, in any casing, with no extension or <code>.md</code>, <code>.markdown</code>, <code>.rst</code>, <code>.txt</code> or <code>.adoc</code>.</li>
+      <li><b>Glossary files and symlinks.</b> A symlink is never followed; a symlinked glossary is the one exception.</li>
+      <li><b>In diff-only mode,</b> every file the change did not touch.</li>
     </ul>
+    <h2 class="sub">One Finding per avoid word per file</h2>
+    <p class="note">Five uses make three Findings, because each avoid word is reported once in each file, at its first line, with the other lines after <code>also</code>.</p>
+    <figure class="example" data-example="grouping">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user, customer]</code></pre>
+<p class="file-name">a.js</p>
+<pre data-file="a.js"><code>let user;
+let users;
+let userId;
+let customer;</code></pre>
+<p class="file-name">b.js</p>
+<pre data-file="b.js"><code>let user;</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">a.js:1:5: "user" is on the avoid list — use "practitioner" [vocab] (also 2, 3)
+a.js:4:5: "customer" is on the avoid list — use "practitioner" [vocab]
+b.js:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+3 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <h2 class="sub">The nearest glossary wins</h2>
+    <p class="note"><code>client</code> is flagged only under <code>billing/</code> and <code>user</code> only outside it, because the nearest <code>.glossary.yml</code> (or <code>.glossary.yaml</code>) above a file owns it, so each project in a monorepo keeps its own language.</p>
+    <figure class="example" data-example="nearest">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+<p class="file-name">app.js</p>
+<pre data-file="app.js"><code>let user, client;</code></pre>
+<p class="file-name">billing/.glossary.yml</p>
+<pre data-file="billing/.glossary.yml"><code>terms:
+  - use: payer
+    avoid: [client]</code></pre>
+<p class="file-name">billing/invoice.js</p>
+<pre data-file="billing/invoice.js"><code>let user, client;</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">app.js:1:5: "user" is on the avoid list — use "practitioner" [vocab]
+billing/invoice.js:1:11: "client" is on the avoid list — use "payer" [vocab]
+2 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="glossary.html">← Writing a glossary</a>
       <a rel="next" href="suppressions.html">Suppressions and exceptions →</a>
