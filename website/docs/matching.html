@@ -97,7 +97,7 @@ let signUpForm;</code></pre>
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
     <h2 class="sub">Case and English plurals, never stems</h2>
-    <p class="note"><code>USER</code>, <code>boxes</code> and <code>categories</code> are flagged as case variants and English plurals (<code>s</code>, <code>es</code>, <code>ies</code>), but <code>new</code> passes: an avoid word is never shortened, so <code>news</code> does not catch it. <code>3dl</code> warns about an avoid word ending in <code>s</code> in case it is a plural.</p>
+    <p class="note"><code>USER</code>, <code>boxes</code> and <code>categories</code> are flagged as case variants and English plurals (<code>s</code>, <code>es</code>, <code>ies</code>), but <code>new</code> passes: an avoid word is never shortened, so <code>news</code> does not catch it. <code>3dl</code> warns about an avoid word ending in a single <code>s</code> in case it is a plural. The command names the glossary with <code>--glossary</code> only to keep the path in the warning short.</p>
     <figure class="example" data-example="plurals">
 <p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code>terms:
@@ -140,7 +140,7 @@ signup.py:1:11: "user" is on the avoid list — use "practitioner" [vocab]
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
     <h2 class="sub">Multi-word avoid terms match identifiers only</h2>
-    <p class="note"><code>endUser</code> and <code>end_user</code> are flagged but the two words in the comment are not, because an avoid term of several words is matched only as a joined name. <code>3dl</code> says so in a warning. The command names the glossary with <code>--glossary</code> only to keep the path in the warning short.</p>
+    <p class="note"><code>endUser</code> and <code>end_user</code> are flagged but the two words in the comment are not, because an avoid term of several words is matched only as a joined name. <code>3dl</code> says so in a warning.</p>
     <figure class="example" data-example="several-words">
 <p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code>terms:
@@ -203,7 +203,7 @@ run.py:2:1: "lambda" is on the avoid list — use "handler" [vocab]
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
     <h2 class="sub">String contents are skipped</h2>
-    <p class="note">Nothing is flagged, because the text inside string literals is not read, including strings that span lines. Python docstrings are the exception: they are documentation, and are checked.</p>
+    <p class="note">Nothing is flagged, because the text inside string literals is not read, including strings that span lines in Go, TypeScript/JavaScript, Python, Java and C#. In other code files only a string’s first line is skipped. Python docstrings are the exception: they are documentation, and are checked.</p>
     <figure class="example" data-example="strings-off">
 <p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code>terms:
