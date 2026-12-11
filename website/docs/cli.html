@@ -68,39 +68,160 @@
     <h2 class="sub">Commands</h2>
     <div class="scroll">
     <table class="ref">
-      <tr><th>Command</th><th>What it does</th></tr>
-      <tr>
-        <td><code>3dl check --diff BASE</code></td>
-        <td>Gates only the lines added or changed since <code>BASE</code>, counted from the merge base. Untracked files count whole. This is what CI runs.</td>
-      </tr>
-      <tr>
-        <td><code>3dl check --staged</code></td>
-        <td>Gates only the lines the next commit adds or changes, for pre-commit hooks. Untracked files and unstaged edits are ignored.</td>
-      </tr>
+      <tr><th>Command</th><th>What it does</th><th>Flags</th></tr>
       <tr>
         <td><code>3dl check [path]</code></td>
-        <td>Gates the whole tree.</td>
+        <td>Gates: exits 1 when there are Findings.</td>
+        <td><code>--diff</code>, <code>--staged</code>, <code>--format</code>, <code>--glossary</code>, <code>--strings</code></td>
       </tr>
       <tr>
         <td><code>3dl audit [path]</code></td>
-        <td>Scans the whole tree and reports without failing. Add <code>--gate</code> to fail on Findings.</td>
+        <td>Scans the whole tree and reports without failing.</td>
+        <td><code>--gate</code>, <code>--format</code>, <code>--glossary</code>, <code>--strings</code></td>
       </tr>
       <tr>
         <td><code>3dl init [path]</code></td>
         <td>Writes a starter <code>.glossary.yml</code> and <code>.github/workflows/3dl.yml</code>. Files that already exist are left alone.</td>
+        <td>none</td>
       </tr>
     </table>
     </div>
-    <p class="note">Flags for <code>check</code> and <code>audit</code>:</p>
+    <p class="note">
+      <code>[path]</code> is the folder to work in, the current one when left out.
+      <code>3dl --version</code> prints the version.
+    </p>
+
+    <h2 class="sub">The four modes</h2>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Mode</th><th>Command</th><th>What is reported</th><th>Findings fail it</th></tr>
+      <tr>
+        <td>Full scan</td>
+        <td><code>3dl check</code></td>
+        <td>Every line in the tree.</td>
+        <td>yes</td>
+      </tr>
+      <tr>
+        <td>Diff-only</td>
+        <td><code>3dl check --diff BASE</code></td>
+        <td>Lines added or changed since <code>BASE</code>, counted from the merge base, uncommitted edits included. Untracked files count whole.</td>
+        <td>yes</td>
+      </tr>
+      <tr>
+        <td>Staged</td>
+        <td><code>3dl check --staged</code></td>
+        <td>Lines the next commit adds or changes, for pre-commit hooks. Untracked files and files with only unstaged edits are ignored.</td>
+        <td>yes</td>
+      </tr>
+      <tr>
+        <td>Report-only</td>
+        <td><code>3dl audit</code></td>
+        <td>Every line in the tree.</td>
+        <td>only with <code>--gate</code></td>
+      </tr>
+    </table>
+    </div>
+    <p class="note">
+      <code>3dl check</code> on its own is a full scan. Diff-only is the default of the
+      <a href="ci.html">GitHub Action</a>: on a pull request it passes <code>--diff</code> with the base
+      branch, and with no base, as on a push, it gates the whole tree.
+    </p>
+    <p class="note">
+      Here is one repo in all four modes: <code>old.go</code> is already committed,
+      <code>staged.go</code> is staged and <code>draft.go</code> is untracked.
+    </p>
+    <figure class="example" data-example="full-scan">
+      <p class="file-name">.glossary.yml (committed on base)</p>
+      <pre data-file=".glossary.yml" data-git="base"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+      <p class="file-name">old.go (committed on base)</p>
+      <pre data-file="old.go" data-git="base"><code>var oldUser int</code></pre>
+      <p class="file-name">staged.go (staged)</p>
+      <pre data-file="staged.go" data-git="staged"><code>var stagedUser int</code></pre>
+      <p class="file-name">draft.go (not committed)</p>
+      <pre data-file="draft.go"><code>var draftUser int</code></pre>
+      <p class="command">$ 3dl check</p>
+      <pre data-run="3dl check" data-exit="1">draft.go:1:10: "User" is on the avoid list — use "practitioner" [vocab]
+old.go:1:8: "User" is on the avoid list — use "practitioner" [vocab]
+staged.go:1:11: "User" is on the avoid list — use "practitioner" [vocab]
+3 finding(s)</pre>
+      <p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <figure class="example" data-example="diff-only">
+      <p class="file-name">.glossary.yml (committed on base)</p>
+      <pre data-file=".glossary.yml" data-git="base"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+      <p class="file-name">old.go (committed on base)</p>
+      <pre data-file="old.go" data-git="base"><code>var oldUser int</code></pre>
+      <p class="file-name">staged.go (staged)</p>
+      <pre data-file="staged.go" data-git="staged"><code>var stagedUser int</code></pre>
+      <p class="file-name">draft.go (not committed)</p>
+      <pre data-file="draft.go"><code>var draftUser int</code></pre>
+      <p class="command">$ 3dl check --diff base</p>
+      <pre data-run="3dl check --diff base" data-exit="1">draft.go:1:10: "User" is on the avoid list — use "practitioner" [vocab]
+staged.go:1:11: "User" is on the avoid list — use "practitioner" [vocab]
+2 finding(s)</pre>
+      <p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <figure class="example" data-example="staged">
+      <p class="file-name">.glossary.yml (committed on base)</p>
+      <pre data-file=".glossary.yml" data-git="base"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+      <p class="file-name">old.go (committed on base)</p>
+      <pre data-file="old.go" data-git="base"><code>var oldUser int</code></pre>
+      <p class="file-name">staged.go (staged)</p>
+      <pre data-file="staged.go" data-git="staged"><code>var stagedUser int</code></pre>
+      <p class="file-name">draft.go (not committed)</p>
+      <pre data-file="draft.go"><code>var draftUser int</code></pre>
+      <p class="command">$ 3dl check --staged</p>
+      <pre data-run="3dl check --staged" data-exit="1">staged.go:1:11: "User" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+      <p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <figure class="example" data-example="report-only">
+      <p class="file-name">.glossary.yml (committed on base)</p>
+      <pre data-file=".glossary.yml" data-git="base"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+      <p class="file-name">old.go (committed on base)</p>
+      <pre data-file="old.go" data-git="base"><code>var oldUser int</code></pre>
+      <p class="file-name">staged.go (staged)</p>
+      <pre data-file="staged.go" data-git="staged"><code>var stagedUser int</code></pre>
+      <p class="file-name">draft.go (not committed)</p>
+      <pre data-file="draft.go"><code>var draftUser int</code></pre>
+      <p class="command">$ 3dl audit</p>
+      <pre data-run="3dl audit" data-exit="0">draft.go:1:10: "User" is on the avoid list — use "practitioner" [vocab]
+old.go:1:8: "User" is on the avoid list — use "practitioner" [vocab]
+staged.go:1:11: "User" is on the avoid list — use "practitioner" [vocab]
+3 finding(s)</pre>
+      <p class="outcome">✓ pass · exit 0</p>
+    </figure>
+
+    <h2 class="sub">Flags</h2>
     <div class="scroll">
     <table class="ref flags">
       <tr>
+        <td><code>--diff BASE</code></td>
+        <td><code>check</code> only. <code>BASE</code> is a branch, tag or commit. When it shares no history with <code>HEAD</code>, the comparison is with <code>BASE</code> itself. Not with <code>--staged</code>.</td>
+      </tr>
+      <tr>
+        <td><code>--staged</code></td>
+        <td><code>check</code> only. In a file with staged changes, unstaged lines count too, unless your hook runner stashes them first, as <code>pre-commit</code> does. Not with <code>--diff</code>.</td>
+      </tr>
+      <tr>
+        <td><code>--gate</code></td>
+        <td><code>audit</code> only. Exit 1 when there are Findings.</td>
+      </tr>
+      <tr>
         <td><code>--format</code></td>
-        <td><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations.</td>
+        <td><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations. See <a href="output.html">Output formats</a>.</td>
       </tr>
       <tr>
         <td><code>--glossary FILE</code></td>
-        <td>Use this one glossary instead of finding them in the tree.</td>
+        <td>Use this one glossary for the whole scan. Without it, <code>3dl</code> finds the glossaries in <code>[path]</code> and below. <code>FILE</code> is relative to where you run the command.</td>
       </tr>
       <tr>
         <td><code>--strings</code></td>
@@ -108,10 +229,104 @@
       </tr>
     </table>
     </div>
+    <figure class="example" data-example="gate-strings-format">
+      <p class="file-name">.glossary.yml</p>
+      <pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+      <p class="file-name">hello.py</p>
+      <pre data-file="hello.py"><code>print("Hello, user")</code></pre>
+      <p class="command">$ 3dl audit --gate --strings --format github</p>
+      <pre data-run="3dl audit --gate --strings --format github" data-exit="1">::error file=hello.py,line=1,col=15,title=3D-Linter (vocab)::"user" is on the avoid list — use "practitioner"
+1 finding(s)</pre>
+      <p class="outcome">✗ fail · exit 1</p>
+    </figure>
+
+    <h2 class="sub">Starting a repo with init</h2>
+    <p class="note">This folder already has a glossary, so only the workflow is written.</p>
+    <figure class="example" data-example="init">
+      <p class="file-name">.glossary.yml</p>
+      <pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [user]</code></pre>
+      <p class="command">$ 3dl init</p>
+      <pre data-run="3dl init" data-exit="0">exists, skipped .glossary.yml
+created .github/workflows/3dl.yml
+
+Next: put your real terms in .glossary.yml, then open a PR — the gate does the rest.</pre>
+      <p class="outcome">✓ pass · exit 0</p>
+    </figure>
+
+    <h2 class="sub">Exit codes</h2>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Code</th><th>Causes</th></tr>
+      <tr>
+        <td><code>0</code></td>
+        <td>No Findings (suppressed ones do not fail a run). <code>audit</code> without <code>--gate</code>, whatever it finds. <code>init</code>, even when it skips both files.</td>
+      </tr>
+      <tr>
+        <td><code>1</code></td>
+        <td>Findings from <code>check</code>, or from <code>audit --gate</code>.</td>
+      </tr>
+      <tr>
+        <td><code>2</code></td>
+        <td>An error, explained on stderr:
+          no <code>.glossary.yml</code> under <code>[path]</code>;
+          a glossary that cannot be read or does not parse (an unknown field, a Term with no <code>use</code>, an empty avoid word);
+          <code>--diff</code> with a base that does not exist;
+          <code>--diff</code> or <code>--staged</code> outside a git repo;
+          both of them together;
+          an unknown flag (such as <code>--gate</code> on <code>check</code>) or <code>--format</code>;
+          more than one path, or a path that does not exist;
+          a file <code>init</code> cannot write.</td>
+      </tr>
+    </table>
+    </div>
+
+    <h2 class="sub">Warnings on stderr</h2>
     <p class="note">
-      Exit codes: <code>0</code> clean, <code>1</code> Findings, <code>2</code> error, such as a glossary
-      that does not parse or a base ref that does not exist.
+      A line that starts with <code class="long">3dl: warning:</code> does not change the exit code, and
+      stays out of the report on stdout.
     </p>
+    <ul class="checks notes">
+      <li><b><code class="long">avoid "end user" has several words</code></b>: it matches joined names such as <code>endUser</code> and <code>end_user</code>, never the two words in a comment or doc. If joined names are what you want, write it as <code>endUser</code>, which matches the same and does not warn. To catch prose too, avoid a single word instead.</li>
+      <li><b><code class="long">avoid "lambda" is a Python reserved word</code></b>: the bare word is syntax there, so it is not flagged in <code>.py</code> files. There is nothing to configure: names that contain it, such as <code>on_lambda</code>, are still flagged, and so is the bare word in files where it is not reserved. Drop the avoid word if the bare word in those files was all you were after.</li>
+      <li><b><code class="long">avoid "users" ends in "s"</code></b>: it matches that exact form only. List the singular, which matches the plural too. If the word itself ends in <code>s</code>, such as <code>news</code>, leave it.</li>
+      <li><b><code class="long">allow "…"</code></b>: the allowed phrase does not do what it says. If it contains none of its Term’s avoid words, fix or remove it. If an earlier Term lists the same avoid word, move the phrase there. If it is the avoid word itself, every occurrence is allowed, so write a longer phrase.</li>
+    </ul>
+    <p class="note">
+      Two of them in a run. The first passes <code>--glossary</code>: without it the warning names the
+      glossary by its full path.
+    </p>
+    <figure class="example" data-example="multi-word">
+      <p class="file-name">.glossary.yml</p>
+      <pre data-file=".glossary.yml"><code>terms:
+  - use: practitioner
+    avoid: [end user]</code></pre>
+      <p class="file-name">signup.go</p>
+      <pre data-file="signup.go"><code>// The end user signs up.
+var endUser string</code></pre>
+      <p class="command">$ 3dl check --glossary .glossary.yml</p>
+      <pre data-run="3dl check --glossary .glossary.yml" data-exit="1">3dl: warning: .glossary.yml: avoid "end user" has several words — it matches joined identifiers (end_user, enduser) but not the separate words in prose
+signup.go:2:5: "endUser" is on the avoid list — use "practitioner" [vocab]
+1 finding(s)</pre>
+      <p class="outcome">✗ fail · exit 1</p>
+    </figure>
+    <figure class="example" data-example="reserved-word">
+      <p class="file-name">.glossary.yml</p>
+      <pre data-file=".glossary.yml"><code>terms:
+  - use: function
+    avoid: [lambda]</code></pre>
+      <p class="file-name">jobs.py</p>
+      <pre data-file="jobs.py"><code>run = lambda: None
+on_lambda = run</code></pre>
+      <p class="command">$ 3dl check</p>
+      <pre data-run="3dl check" data-exit="1">3dl: warning: avoid "lambda" is a Python reserved word — it is not flagged in .py files
+jobs.py:2:4: "lambda" is on the avoid list — use "function" [vocab]
+1 finding(s)</pre>
+      <p class="outcome">✗ fail · exit 1</p>
+    </figure>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="suppressions.html">← Suppressions and exceptions</a>
       <a rel="next" href="output.html">Output formats →</a>
