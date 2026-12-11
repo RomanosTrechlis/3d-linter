@@ -23,23 +23,32 @@ Every Finding at the pinned commits, judged by hand. A Finding is one avoid word
 | cobra | argument (param) | realistic | 0 | 0 | 0 | none since #32 masked multi-line strings (was shell/PowerShell code in Go raw strings) |
 | zustand | store (container) | realistic | 2 | 0 | 2 | a local DOM variable `container` in one test file, CSS classes `.code-container` and `.snippet-container` in one stylesheet |
 | zustand | selector (getter) | realistic | 1 | 0 | 1 | JS property getters, a different concept |
-| requests | hook (callback) | realistic | 2 | 1 | 1 | user callback functions in `advanced.rst`; the TP is "callback hooks" in `models.py` (debatable) |
+| requests | hook (callback) | realistic | 1 | 1 | 0 | none since #40 allowed `callback function`; the TP is "callback hooks" in `models.py` (debatable) |
 | requests | transport adapter (transport) | realistic | 0 | 0 | 0 | none since #33 (was the use Term wrapped across two lines) |
-| book | panic (crash) | realistic | 17 | 7 | 10 | crashes that are not panics: C nulls, servers, UB, aborts, the foreword's memory bugs (9), `"crash and burn"` sample output (1) |
-| **realistic total** | | | **23** | **9** | **14** | **FP rate 61%** |
+| book | panic (crash) | realistic | 16 | 7 | 9 | crashes that are not panics: C nulls, servers, UB, aborts, the foreword's memory bugs |
+| **realistic total** | | | **21** | **9** | **12** | **FP rate 57%** |
 | cobra | flag (switch) | probe | 2 | 0 | 2 | Go `switch` in Markdown code fences, in two files |
 | requests | session (client) | probe | 20 | 0 | 20 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings |
 | book | trait (interface) | probe | 32 | 0 | 32 | API, FFI, ABI, user interface, `LICENSE-APACHE` (2) |
 
 `nostarch/` in the Rust book is a print copy of `src/`, so most book Findings appear twice.
 
-**Realistic rate, old unit → new unit:** 67% (35 of 52 occurrences) → 61% (14 of 23 Findings). This is a change of unit, not a precision fix. Precision is measured in the new unit from here on.
+**Realistic rate, old unit → new unit:** 67% (35 of 52 occurrences) → 61% (14 of 23 Findings). This is a change of unit, not a precision fix. Precision is measured in the new unit from here on. The [allowed phrases](#allowed-phrases) below then took it from 61% (14 of 23) to 57% (12 of 21).
 
 ### Mixed groups
 
-A mixed group is a Finding with both lines the team would change and lines it would not. It counts as a TP in the table, and the move to the grouped unit counts it as one TP lost under the trade-off rule below. There is 1:
+A mixed group is a Finding with both lines the team would change and lines it would not. It counts as a TP in the table. There are none: the one there was, book `nostarch/chapter09.md` `crash`, lost its FP lines 71 and 86 to the allowed phrase `crash and burn`, and keeps its TP line 584 ("call `panic!` and crash the program").
 
-- book `nostarch/chapter09.md`, `crash`: line 584 is a TP ("call `panic!` and crash the program"); lines 71 and 86 are FP (`"crash and burn"` as a panic message and its output).
+## Allowed phrases
+
+A glossary gets an allowed phrase (`allow:`) only where its team would plausibly write one after a first audit, never just to lower the count. Each is recorded here:
+
+| Glossary | Term (avoid) | Allowed phrase | Why the team would write it | Effect |
+|---|---|---|---|---|
+| `requests.yml` | hook (callback) | `callback function` | the docs call the user's own function a "callback function"; the hook is the event it is registered on | the `docs/user/advanced.rst` Finding (FP, 4 lines) is gone |
+| `book.yml` | panic (crash) | `crash and burn` | the sample panic message in ch09 and its output are quoted program text | the `output.txt` Finding (FP) is gone; two FP lines left the `nostarch/chapter09.md` Finding |
+
+Judged with the trade-off rule below: 2 false positives removed, 0 added, 0 true positives lost.
 
 ## Trade-off rule
 
@@ -51,7 +60,7 @@ A precision fix tightens matching, so it can also lose true positives (TP). A ch
 - compare the copy with the new file;
 - judge again every Finding whose lines changed. A TP or mixed group with no line left that the team would change is a TP lost.
 
-Homonyms (the same word naming another concept: a DOM `container`, a "callback function", a crash that is not a panic) are out of reach for the Gate: matching is exact-token, never semantic. Scopes and suppressions handle them now; [F8](../../../../docs/SPEC.md) and the [Advisor (F15)](../../../../docs/SPEC.md) later.
+Homonyms (the same word naming another concept: a DOM `container`, a crash that is not a panic) are out of reach for the Gate: matching is exact-token, never semantic. Allowed phrases (where the homonym has a fixed wording), scopes and suppressions handle them now; [F8](../../../../docs/SPEC.md) and the [Advisor (F15)](../../../../docs/SPEC.md) later.
 
 ## Run
 

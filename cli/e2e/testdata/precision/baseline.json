@@ -2,7 +2,7 @@
   "book": {
     "commit": "c976903459e37407cfa6964530ea3469957b3549",
     "terms": {
-      "panic": 17,
+      "panic": 16,
       "trait": 32
     }
   },
@@ -16,7 +16,7 @@
   "requests": {
     "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
     "terms": {
-      "hook": 2,
+      "hook": 1,
       "session": 20
     }
   },
