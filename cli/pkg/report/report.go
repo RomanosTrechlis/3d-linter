@@ -177,9 +177,18 @@ var ruleDescriptions = map[string]string{
 	"vocab": "Domain vocabulary: term is on the glossary avoid list",
 }
 
-// sarifEscaper keeps text literal in a SARIF message string, where {0} is a
-// placeholder (3.11.5) and [text](id) a link (3.11.6).
-var sarifEscaper = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`, `{`, `{{`, `}`, `}}`)
+var braceEscaper = strings.NewReplacer(`{`, `{{`, `}`, `}}`)
+var linkEscaper = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`, `{`, `{{`, `}`, `}}`)
+
+// sarifEscape keeps text literal in a SARIF message string, where {0} is a
+// placeholder (3.11.5) and [text](id) a link (3.11.6). \ [ ] need escaping only
+// in link text, so text that cannot form a link keeps them as written.
+func sarifEscape(s string) string {
+	if strings.Contains(s, "](") {
+		return linkEscaper.Replace(s)
+	}
+	return braceEscaper.Replace(s)
+}
 
 func sarifAt(path string, line, col int) sarifLocation {
 	var loc sarifLocation
@@ -231,7 +240,7 @@ func sarif(w io.Writer, res engine.Result) error {
 		addRule(f.Rule)
 		// Code scanning shows a related location only if the message links to
 		// it; its id is its index in Locations.
-		msg, also := grouped(f, func(line, i int) string { return fmt.Sprintf("[%d](%d)", line, i) }, sarifEscaper.Replace)
+		msg, also := grouped(f, func(line, i int) string { return fmt.Sprintf("[%d](%d)", line, i) }, sarifEscape)
 		r := sarifResult{RuleID: f.Rule, Level: "error", Message: sarifText{Text: msg + also}, Suppressions: sup}
 		r.Locations = []sarifLocation{sarifAt(f.File, f.Line, f.Col)}
 		for i := 1; i < len(f.Locations); i++ {
@@ -239,7 +248,7 @@ func sarif(w io.Writer, res engine.Result) error {
 			rel := sarifAt(f.File, l.Line, l.Col)
 			rel.ID = i
 			if l.Note != "" {
-				rel.Message = &sarifText{Text: sarifEscaper.Replace(l.Note)}
+				rel.Message = &sarifText{Text: sarifEscape(l.Note)}
 			}
 			r.RelatedLocations = append(r.RelatedLocations, rel)
 		}
