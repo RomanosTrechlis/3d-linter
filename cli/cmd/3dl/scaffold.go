@@ -55,10 +55,10 @@ func initCmd() *cobra.Command {
 					return err
 				}
 				if ok {
-					fmt.Println("created", f.path)
+					fmt.Println("created", filepath.ToSlash(f.path))
 					created++
 				} else {
-					fmt.Println("exists, skipped", f.path)
+					fmt.Println("exists, skipped", filepath.ToSlash(f.path))
 				}
 			}
 			if created > 0 {
