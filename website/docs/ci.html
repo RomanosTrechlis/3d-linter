@@ -64,7 +64,7 @@
       CI. Each needs a <code>.glossary.yml</code> in the repository (see <a href="index.html">Getting started</a>).
     </p>
     <p>
-      The current release is <code>v1.2.0</code>. <code>--staged</code> needs v1.1.0 or later. <code>v1</code> is not a
+      The current release is <code>v1.3.0</code>. <code>--staged</code> needs v1.1.0 or later. <code>v1</code> is not a
       release of its own: it follows the latest v1.x.
     </p>
 
@@ -111,8 +111,8 @@
 
     <h2 class="sub">Upload SARIF to code scanning</h2>
     <p class="note">
-      Have the action write the SARIF to a file with <code>output-file</code>, which needs a release later than
-      v1.2.0, and upload that file even when the gate fails.
+      Have the action write the SARIF to a file with <code>output-file</code>, which needs v1.3.0 or
+      later, and upload that file even when the gate fails.
     </p>
 <pre><code><span class="c-key">name:</span> vocabulary gate
 <span class="c-key">on:</span> pull_request
@@ -164,7 +164,7 @@
       - <span class="c-key">id:</span> 3dl
         <span class="c-key">name:</span> 3dl vocabulary gate
         <span class="c-key">language:</span> golang
-        <span class="c-key">additional_dependencies:</span> [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.2.0]
+        <span class="c-key">additional_dependencies:</span> [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.3.0]
         <span class="c-key">entry:</span> 3dl check --staged
         <span class="c-key">pass_filenames:</span> false</code></pre>
     <p class="note">

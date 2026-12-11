@@ -44,7 +44,7 @@ repos:
       - id: 3dl
         name: 3dl vocabulary gate
         language: golang
-        additional_dependencies: [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.2.0]
+        additional_dependencies: [github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1.3.0]
         entry: 3dl check --staged
         pass_filenames: false
 ```
