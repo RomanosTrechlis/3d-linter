@@ -37,13 +37,19 @@ Every Finding at the pinned commits, judged by hand. A Finding is one avoid word
 
 ### Mixed groups
 
-A mixed group is a Finding with both lines the team would change and lines it would not. It counts as a TP in the table, and under the trade-off rule below each one also counts as one TP lost. There is 1:
+A mixed group is a Finding with both lines the team would change and lines it would not. It counts as a TP in the table, and the move to the grouped unit counts it as one TP lost under the trade-off rule below. There is 1:
 
 - book `nostarch/chapter09.md`, `crash`: line 584 is a TP ("call `panic!` and crash the program"); lines 71 and 86 are FP (`"crash and burn"` as a panic message and its output).
 
 ## Trade-off rule
 
 A precision fix tightens matching, so it can also lose true positives (TP). A change ships only if, summed over the whole baseline (realistic and probe rows alike), the false positives it removes minus the ones it adds are at least 5 times the true positives it loses. A change that loses no true positive ships if it lowers the false positive total. Update `baseline.json` and the reviewed tally in the same change.
+
+`baseline.json` counts Findings, so a matcher change that adds or drops lines inside a Finding can leave every count, and the test, unchanged. For each matcher change:
+
+- copy every `<repo>.findings.tsv` before the change, since the next run overwrites it;
+- compare the copy with the new file;
+- judge again every Finding whose lines changed. A TP or mixed group with no line left that the team would change is a TP lost.
 
 Homonyms (the same word naming another concept: a DOM `container`, a "callback function", a crash that is not a panic) are out of reach for the Gate: matching is exact-token, never semantic. Scopes and suppressions handle them now; [F8](../../../../docs/SPEC.md) and the [Advisor (F15)](../../../../docs/SPEC.md) later.
 
@@ -75,4 +81,4 @@ After an intended change (a matcher fix, a new glossary Term, a new pin), check 
 $ PRECISION=1 go test ./e2e/ -run TestPrecision -update
 ```
 
-and commit `baseline.json` with the change, saying in the PR why the counts moved. Re-review the Terms whose counts moved and update the tally above. To add a repo, append it to `precisionRepos` with a full commit SHA and add `<name>.yml` here.
+and commit `baseline.json` with the change, saying in the PR why the counts moved. Re-review the Terms whose counts or lines moved and update the tally above. To add a repo, append it to `precisionRepos` with a full commit SHA and add `<name>.yml` here.

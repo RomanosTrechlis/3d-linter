@@ -31,7 +31,7 @@ A Finding is one avoid word of a Term in one file: it covers every line that use
 | `text` (default) | one line at the anchor, `file:line:col: message [vocab]`, then `(also 12, 40)`: its other lines, at most 10, then `…` |
 | `github` | one `::error` annotation on the anchor line, with the same message and list |
 | `json` | one object: `file`, `line`, `col` and `match` are the anchor's, and `locations` holds every occurrence by line then column (`line`, `col`, `match`, plus `note` or `suppress_reason` where set) |
-| `sarif` | one result at the anchor; the other occurrences are `relatedLocations` (all of them), and the message links their lines |
+| `sarif` | one result at the anchor; the other occurrences are `relatedLocations` (all of them), and the message links their lines, at most 10 |
 
 ## As a pre-commit hook
 
