@@ -137,8 +137,9 @@ func TestSarifMessagesEscapeForeignText(t *testing.T) {
 	f.Match, f.Use, f.Reason = `[u]`, `{p}\q`, "why "+raw
 	got := sarifResults(t, engine.Result{Suppressed: []engine.Finding{f}})[0]
 
-	// Match and Use are Go-quoted first, as in the other formats.
-	want := `"\[u\]" is on the avoid list — use "{{p}}\\\\q": why ` + escaped +
+	// Match and Use are Go-quoted first, as in the other formats. Neither can
+	// form a link, so only their braces are escaped.
+	want := `"[u]" is on the avoid list — use "{{p}}\\q": why ` + escaped +
 		` [first ` + escaped + `] [line 3: third ` + escaped + `] (also [3](1))`
 	if got.Message.Text != want {
 		t.Errorf("message:\n got %s\nwant %s", got.Message.Text, want)
@@ -153,5 +154,24 @@ func TestSarifMessagesEscapeForeignText(t *testing.T) {
 	text := render(t, "text", engine.Result{Findings: []engine.Finding{f}})
 	if !strings.Contains(text, `"[u]" is on the avoid list — use "{p}\\q": why `+raw+` [first `+raw+`] [line 3: third `+raw+`]`) {
 		t.Errorf("text output must not change: %s", text)
+	}
+}
+
+// SARIF 3.11.6 wants \ [ ] escaped in link text only: a viewer that unescapes
+// just links would show the escapes in text that cannot form one (#63).
+func TestSarifMessagesKeepBracketsOutsideLinks(t *testing.T) {
+	const raw = `C:\tmp [TODO]`
+	f := group(
+		engine.Location{Line: 1, Col: 2},
+		engine.Location{Line: 3, Col: 4, Note: raw},
+	)
+	f.Reason = raw
+	got := sarifResults(t, engine.Result{Findings: []engine.Finding{f}})[0]
+
+	if !strings.Contains(got.Message.Text, ": "+raw+" [line 3: "+raw+"] (also [3](1))") {
+		t.Errorf("message = %s", got.Message.Text)
+	}
+	if len(got.RelatedLocations) != 1 || got.RelatedLocations[0].Message.Text != raw {
+		t.Errorf("relatedLocations = %q, want message %q", where(got.RelatedLocations), raw)
 	}
 }
