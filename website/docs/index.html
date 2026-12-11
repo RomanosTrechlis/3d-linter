@@ -63,8 +63,9 @@
 
     <h2 class="sub">1. Install</h2>
     <p>
-      You need <a href="https://go.dev/dl/">Go</a> (1.21 or newer): <code>3dl</code> is installed from
-      source, and no prebuilt binaries are published.
+      You need <a href="https://go.dev/dl/">Go</a> 1.24.3 or newer: <code>3dl</code> is installed from source, and no
+      prebuilt binaries are published. Go 1.21 or later downloads the newer version automatically, unless
+      <code>GOTOOLCHAIN=local</code> is set (some distro packages set it by default).
     </p>
 <pre><code>go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1</code></pre>
     <p class="note">Check which version you got:</p>
