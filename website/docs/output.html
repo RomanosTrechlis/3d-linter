@@ -348,32 +348,6 @@ Every user starts here.</code></pre>
             }
           ],
           "suppressions": []
-        },
-        {
-          "ruleId": "vocab",
-          "level": "error",
-          "message": {
-            "text": "\"customer\" is on the avoid list — use \"practitioner\": one word for one thing"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "signup.go"
-                },
-                "region": {
-                  "startLine": 7,
-                  "startColumn": 5
-                }
-              }
-            }
-          ],
-          "suppressions": [
-            {
-              "kind": "inSource",
-              "justification": "the CRM's column name"
-            }
-          ]
         }
       ]
     }
@@ -384,13 +358,15 @@ Every user starts here.</code></pre>
     <ul class="checks notes">
       <li><b>One result for each Finding,</b> at its anchor in <code>locations</code>. <code>ruleId</code> is <code>vocab</code> and <code>level</code> is <code>error</code>.</li>
       <li><b><code>relatedLocations</code></b> holds every other occurrence, two on one line included. The message links their lines, at most 10: <code>[5](1)</code> reads as “5” and points at the related location with <code>id</code> 1. Code scanning shows the related locations that the message links.</li>
-      <li><b><code>suppressions</code></b> is empty on an active result. A suppressed one has an <code>inSource</code> entry for each distinct reason, in <code>justification</code>.</li>
+      <li><b>Suppressed Findings are left out,</b> such as <code>customerID</code> above. <code>--sarif-suppressed</code> keeps them.</li>
+      <li><b><code>suppressions</code></b> is empty on an active result. A suppressed one, kept by <code>--sarif-suppressed</code>, has an <code>inSource</code> entry for each distinct reason, in <code>justification</code>.</li>
     </ul>
     <p class="note">
-      In code scanning each result is an alert at the anchor. GitHub does not list
-      <code>suppressions</code> among the
+      In code scanning each result is an alert at the anchor. Suppressed Findings are left out because
+      GitHub code scanning ignores <code>suppressions</code>: it is not among the
       <a href="https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning">SARIF properties it reads</a>,
-      so expect a suppressed Finding to show there as an alert too. <code>3dl</code> only prints the SARIF:
+      and an uploaded suppressed result shows there as an open alert. Pass <code>--sarif-suppressed</code>
+      only for a tool that honors <code>suppressions</code>. <code>3dl</code> only prints the SARIF:
       save it with <code>&gt; 3dl.sarif</code> and upload it in a step that also runs when the check fails.
     </p>
 

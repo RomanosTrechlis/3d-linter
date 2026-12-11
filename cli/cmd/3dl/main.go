@@ -60,6 +60,8 @@ type runOpts struct {
 	base     string // diff base ref; empty = full scan
 	staged   bool   // gate only what the next commit adds (pre-commit hooks)
 	strings  bool   // scan string literals (F4 opt-in)
+	// sarifSuppressed keeps suppressed Findings in SARIF output.
+	sarifSuppressed bool
 }
 
 // run wires scan → packs → engine for a tree. Shared by check, audit, and the
@@ -120,6 +122,15 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	return engine.Run(model, changed, []engine.Pack{vocab.New(gs)}), nil
 }
 
+// render prints res. GitHub code scanning ignores a SARIF suppression and opens
+// an alert, so SARIF gets the suppressed Findings only when asked (#65).
+func render(format string, res engine.Result, o runOpts) error {
+	if format == "sarif" && !o.sarifSuppressed {
+		res.Suppressed = nil
+	}
+	return report.Render(os.Stdout, format, res)
+}
+
 func checkCmd() *cobra.Command {
 	var o runOpts
 	var format string
@@ -137,7 +148,7 @@ func checkCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := report.Render(os.Stdout, format, res); err != nil {
+			if err := render(format, res, o); err != nil {
 				return err
 			}
 			if len(res.Findings) > 0 {
@@ -166,7 +177,7 @@ func auditCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := report.Render(os.Stdout, format, res); err != nil {
+			if err := render(format, res, o); err != nil {
 				return err
 			}
 			if gate && len(res.Findings) > 0 {
@@ -184,6 +195,7 @@ func addCommonFlags(c *cobra.Command, o *runOpts, format *string) {
 	c.Flags().StringVar(&o.glossary, "glossary", "", "use one specific glossary file instead of discovery")
 	c.Flags().BoolVar(&o.strings, "strings", false, "also scan string literal contents (off by default)")
 	c.Flags().StringVar(format, "format", "text", "output format: text|json|sarif|github")
+	c.Flags().BoolVar(&o.sarifSuppressed, "sarif-suppressed", false, "keep suppressed Findings in SARIF output (GitHub code scanning shows them as open alerts)")
 }
 
 func pathArg(args []string) string {
