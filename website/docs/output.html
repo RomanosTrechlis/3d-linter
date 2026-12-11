@@ -61,6 +61,32 @@
     <h1>Output formats</h1>
     <p class="lead"><code>--format</code> chooses what <code>check</code> and <code>audit</code> print.</p>
     <p><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations.</p>
+    <p class="note">
+      A Finding is one avoid word in one file: it covers every line that uses the word, with plurals,
+      sub-words and casing folded in. Its first occurrence is the anchor. Every format shows a Finding
+      once, and the counts count Findings, not lines.
+    </p>
+    <div class="scroll">
+    <table class="ref">
+      <tr><th>Format</th><th>A Finding is</th></tr>
+      <tr>
+        <td><code>text</code></td>
+        <td>One line at the anchor, then <code>(also 12, 40)</code>: the other lines, at most 10.</td>
+      </tr>
+      <tr>
+        <td><code>github</code></td>
+        <td>One annotation on the anchor line, with the same message and list.</td>
+      </tr>
+      <tr>
+        <td><code>json</code></td>
+        <td><code>file</code>, <code>line</code>, <code>col</code> and <code>match</code> are the anchor’s; <code>locations</code> holds every occurrence.</td>
+      </tr>
+      <tr>
+        <td><code>sarif</code></td>
+        <td>One result at the anchor, with the other occurrences in <code>relatedLocations</code>.</td>
+      </tr>
+    </table>
+    </div>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="cli.html">← CLI reference</a>
       <a rel="next" href="ci.html">CI integrations →</a>

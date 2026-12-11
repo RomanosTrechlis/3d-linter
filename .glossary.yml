@@ -15,7 +15,7 @@ terms:
     definition: The forbidden synonyms for a Term. Matching is exact-token, never semantic.
   - use: finding
     avoid: [violation]
-    definition: One flagged occurrence — file, line, matched token, the canonical Term, the reason.
+    definition: One avoid word in one file — every line that uses it (plurals, sub-words and casing fold in), the canonical Term, the reason. Its first occurrence is the anchor.
     reason: findings in advisory surfaces are not failures
   - use: gate
     definition: The deterministic PR check that fails when Findings exist in the diff. Never AI.
