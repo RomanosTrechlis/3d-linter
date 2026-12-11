@@ -12,6 +12,7 @@ terms:
     reason: HTTPAdapter is the mounted transport adapter
   - use: hook
     avoid: [callback]
+    allow: [callback function]
     reason: event handlers are registered as hooks
   - use: response
     avoid: [reply]

@@ -9,4 +9,5 @@ terms:
     avoid: [lambda]
   - use: panic
     avoid: [crash]
+    allow: [crash and burn]
     reason: a panic unwinds or aborts by design; "crash" implies a bug
