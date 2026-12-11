@@ -77,7 +77,7 @@
     </div>
 
     <h2 class="sub"><code>use</code></h2>
-    <p class="note">The word to write. It is never flagged itself: a two-word term may contain an avoid word, as <code>vice mark</code> does below.</p>
+    <p class="note">The word to write. A term of one or two words may contain an avoid word and is not flagged for it, in prose or in identifiers, as <code>vice mark</code> does below. A longer term passes only as a whole identifier: with <code>use: bill of lading</code> and <code>avoid: [bill]</code>, <code>billOfLading</code> passes, but <code>billOfLadingID</code> and “bill of lading” in prose are flagged. Add the phrase to that term’s <code>allow</code>.</p>
 <figure class="example" data-example="use">
 <p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
