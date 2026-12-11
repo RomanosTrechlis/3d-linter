@@ -249,28 +249,6 @@ func TestEveryRelativeLinkResolves(t *testing.T) {
 	})
 }
 
-// For the migration only. testdata/pre-split-text.txt is the visible text of the single-page
-// site before #48, one sentence or code block per line, without its nav links, the "Source &
-// docs" button and the "Get started" and "Reference" section titles that page titles replace.
-// Delete this test and the file once #50–#58 have rewritten the content.
-func TestNothingIsLost(t *testing.T) {
-	snapshot, err := os.ReadFile("testdata/pre-split-text.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var site []string
-	for _, page := range pages() {
-		body := one(t, load(t, page).all("body"), "<body> on "+page)
-		site = append(site, strings.Join(blocks(body), " "))
-	}
-	for want := range strings.SplitSeq(string(snapshot), "\n") {
-		want = squash(want)
-		if want != "" && !slices.ContainsFunc(site, func(text string) bool { return strings.Contains(text, want) }) {
-			t.Errorf("on no page: %q", want)
-		}
-	}
-}
-
 // siteFiles lists website/ by exact name, so a link with the wrong case fails on every OS.
 func siteFiles(t *testing.T) map[string]bool {
 	t.Helper()

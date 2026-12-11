@@ -52,8 +52,8 @@
       Deterministic, offline, sub-second.
     </p>
     <div class="cta">
-      <a class="btn primary" href="docs/index.html">Gate a repo in 15 minutes</a>
-      <a class="btn ghost" href="https://github.com/RomanosTrechlis/3d-linter">Source</a>
+      <a class="btn primary" href="docs/index.html">Get started</a>
+      <a class="btn ghost" href="docs/index.html">Read the docs</a>
     </div>
   </div>
 </div>
@@ -143,7 +143,7 @@
     <h2>Built to survive week one</h2>
     <p class="lead">A linter that is wrong too often gets deleted. Precision beats recall in every v0 decision:</p>
     <ul class="checks">
-      <li><b>Diff-only by default.</b> Installing the gate on a ten-year-old codebase produces zero Findings until someone introduces a term. A full-repo <code>3dl audit</code> is a separate, explicit, advisory command.</li>
+      <li><b>Diff-only on pull requests.</b> The GitHub Action and the workflow <code>3dl init</code> writes gate only the lines a pull request introduces, so installing the gate on a ten-year-old codebase produces zero Findings until someone adds or edits a line with an avoided word. <code>3dl check</code> on its own is a full scan; <code>--diff BASE</code> makes it diff-only. A full-repo <code>3dl audit</code> is a separate, explicit, advisory command.</li>
       <li><b>Exact-token matching only.</b> Case variants and trivial plurals — no stemming, no fuzzy matching, no embeddings deciding whether your build fails.</li>
       <li><b>Suppressions carry reasons.</b> <code>3dl:allow</code> without a written justification doesn't count, and suppression counts stay in the report.</li>
     </ul>
