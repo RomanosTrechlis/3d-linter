@@ -23,7 +23,7 @@ terms: - use: practitioner avoid: [user, customer] reason: '"user" is too generi
 2 — gate
 Fail the PR, precisely
 Only lines the PR introduces are gated.
-Pre-existing code and third-party APIs never turn red.
+Pre-existing code never turns red.
 3 — evolve
 Let it accumulate
 Opt-outs need a written reason, so exceptions stay visible.

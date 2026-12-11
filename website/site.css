@@ -86,12 +86,14 @@ code.long { white-space: normal; } /* a whole command is wider than a phone */
 /* Verified examples: the input files, then the command with its exact output. The labels come
    from the data- attributes the test reads, so there is no second copy to drift. */
 .example .c-com { color: var(--muted); }
+.example pre { white-space: pre-wrap; overflow-wrap: anywhere; } /* nothing hides behind a scroll on a phone */
+.example .nowrap { white-space: nowrap; } /* -- must not break between its hyphens */
 .example pre::before {
   display: block; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
   color: var(--muted); font-size: 12.5px;
 }
 .example pre[data-file]::before { content: attr(data-file); }
-.example pre[data-run] { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 4px solid var(--muted); }
+.example pre[data-run] { border-left: 4px solid var(--muted); }
 .example pre[data-run]::before { content: "$ " attr(data-run); color: var(--text); font-weight: 700; }
 .example pre[data-run]::after {
   content: "exit " attr(data-exit); display: table; margin-top: 12px; padding: 1px 10px;

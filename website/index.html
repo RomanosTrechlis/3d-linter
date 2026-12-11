@@ -93,13 +93,14 @@
 <pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user, customer]
-    <span class="c-key">reason:</span> <span class="c-str">'"user" is too generic,
-      "customer" implies payment'</span></code></pre>
+    <span class="c-key">reason:</span> <span class="c-str">'"user" is too
+      generic, "customer"
+      implies payment'</span></code></pre>
         </div>
         <div class="card">
           <span class="step">2 — gate</span>
           <h3>Fail the PR, precisely</h3>
-          <p>Only lines the PR introduces are gated. Pre-existing code and third-party APIs never turn red.</p>
+          <p>Only lines the PR introduces are gated. Pre-existing code never turns red. In CI that is <code>3dl check --diff BASE</code>; the example below scans a whole folder.</p>
 <pre data-file="signup.go"><code><span class="c-key">package</span> signup
 
 <span class="c-key">type</span> NewUser <span class="c-key">struct</span>{}</code></pre>
@@ -115,7 +116,7 @@
 <pre data-file=".glossary.yml"><code><span class="c-key">terms:</span>
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user]</code></pre>
-<pre data-file="passport.go"><code>id := user.ID <span class="c-com">// 3dl:allow user -- passport API field</span></code></pre>
+<pre data-file="passport.go"><code>id := user.ID <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> passport API field</span></code></pre>
 <pre data-run="3dl check ." data-exit="0">No findings. (1 suppressed)</pre>
         </figure>
       </div>

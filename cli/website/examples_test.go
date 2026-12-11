@@ -23,6 +23,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/engine"
+	"github.com/RomanosTrechlis/3d-linter/cli/pkg/report"
 )
 
 var bin string // the 3dl under test, built once in TestMain
@@ -30,6 +33,9 @@ var bin string // the 3dl under test, built once in TestMain
 // TestMain builds 3dl here, not in cli/e2e: that package skips itself on GitHub Actions,
 // and the site tests are what CI and the website deploy run.
 func TestMain(m *testing.M) {
+	// go test reuses a pass while the test binary is unchanged, and the linker drops unused
+	// code: link what 3dl prints into it, so that a change there runs the examples again.
+	runtime.KeepAlive([]any{engine.Run, report.Render})
 	dir, err := os.MkdirTemp("", "3dl-site")
 	if err != nil {
 		fmt.Println(err)

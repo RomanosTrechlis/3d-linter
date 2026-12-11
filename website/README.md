@@ -44,8 +44,11 @@ The block:
 - `data-run` starts with `3dl` and is split on spaces: no quotes, pipes or other shell characters.
 - `data-exit` is the exit code: 0 clean, 1 findings, 2 error.
 - Only `<code>` and `<span>` go inside a `<pre>`. Write `<` as `&lt;`.
-- The text counts byte for byte, as a browser shows it: a newline right after `<pre>` is dropped
-  and a final newline is added. So don't indent the content or `</pre>`.
+- The text counts byte for byte: a newline right after `<pre>` is dropped and a final newline is
+  added. So don't indent the content or `</pre>`.
+- Entities are decoded only with their `;`: numeric ones (`&#10003;`), `&apos;` and the HTML 4
+  names (`&lt;`, `&gt;`, `&amp;`, `&quot;`, `&mdash;`). A newer name such as `&check;`, or `&lt`
+  with no `;`, stays as typed in the test although a browser decodes it. Type the character itself.
 - Other elements, such as `<div>` or `<figcaption>`, may wrap the `<pre>`s. Figures don't nest.
 - `data-file`, `data-run` and `data-exit` outside such a figure fail the test.
 
@@ -55,6 +58,7 @@ The harness:
   from this repo. A `.glossary.yml` is not shared between examples: each one shows its own.
 - stdout and stderr together, and the exit code, must equal the `data-run` text and `data-exit`.
 - There is no git repo, so `--diff` and `--staged` can't be shown yet.
+- `3dl --version` can't be an example: what it prints changes with each commit.
 
 `site.css` draws the file names, the command and the pass or fail label from these attributes, so
 don't type them again in the HTML. To get an example's output, write the block with any output, run
