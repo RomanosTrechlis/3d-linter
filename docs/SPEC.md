@@ -41,7 +41,7 @@ Priorities: **M** (v0 — implemented) / **S** (v1) / **A** (Advisor, paid) / **
 - **F9 (S)** `3dl fix` — safe mechanical rename suggestions as a patch (never auto-applied).
 
 ### 4.3 Surfaces
-- **F10 (M)** CLI: `3dl check [--diff base] [--format text|json|sarif|github]`. Single static binary (Go). Exit 0/1. Runs fully offline. Every format shows a Finding once, at its anchor, and counts Findings, not lines: text and `github` list the other lines (at most 10), JSON carries every occurrence in `locations`, SARIF the others in `relatedLocations`.
+- **F10 (M)** CLI: `3dl check [--diff base] [--format text|json|sarif|github]`. Single static binary (Go). Exit 0/1. Runs fully offline. Every format shows a Finding once, at its anchor, and counts Findings, not lines: text and `github` list the other lines (at most 10), JSON carries every occurrence in `locations`, SARIF the others in `relatedLocations`. SARIF leaves suppressed Findings out unless `--sarif-suppressed` is given: GitHub code scanning ignores their `suppressions` entry and would open an alert.
 - **F11 (M)** GitHub Action: wraps the CLI, annotates the PR with one annotation per Finding, on its anchor line, naming its other lines. No server component; everything executes in the runner.
 - **F12 (S)** Pre-commit hook recipe; GitLab CI recipe (same binary, SARIF out); Jenkins to follow.
 - **F13 (V2)** IDE surface — only if demand appears; Contextive already serves hover/autocomplete well and F3 makes coexistence natural: Contextive teaches the language in the editor, 3D-Linter enforces it at the gate.

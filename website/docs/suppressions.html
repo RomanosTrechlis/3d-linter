@@ -136,8 +136,9 @@ name := user.name</code></pre>
 <p class="outcome">✓ pass · exit 0</p>
     </figure>
     <p class="note">
-      Suppressed Findings are not forgotten: every report still counts them, as above, and
-      <a href="output.html">JSON and SARIF output</a> carry their reasons.
+      Suppressed Findings are not forgotten: the <code>text</code>, <code>json</code> and
+      <code>github</code> reports still count them, and <a href="output.html">JSON output</a> carries
+      their reasons. SARIF leaves them out unless you pass <code>--sarif-suppressed</code>.
     </p>
 
     <h2 class="sub">A file or folder: <code>scope.exclude</code></h2>

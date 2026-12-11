@@ -220,6 +220,10 @@ staged.go:1:11: "User" is on the avoid list — use "practitioner" [vocab]
         <td><code>text</code> (the default) for people, <code>json</code> for scripts, <code>sarif</code> for code scanning, <code>github</code> for inline PR annotations. See <a href="output.html">Output formats</a>.</td>
       </tr>
       <tr>
+        <td><code>--sarif-suppressed</code></td>
+        <td>With <code>--format sarif</code>, keep the suppressed Findings in the output. They are left out by default, because <a href="output.html">GitHub code scanning shows them as open alerts</a>.</td>
+      </tr>
+      <tr>
         <td><code>--glossary FILE</code></td>
         <td>Use this one glossary for the whole scan. Without it, <code>3dl</code> finds the glossaries in <code>[path]</code> and below. <code>FILE</code> is relative to where you run the command.</td>
       </tr>
