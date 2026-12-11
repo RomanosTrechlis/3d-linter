@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -173,9 +174,10 @@ var ruleDescriptions = map[string]string{
 	"vocab": "Domain vocabulary: term is on the glossary avoid list",
 }
 
-func sarifAt(uri string, line, col int) sarifLocation {
+func sarifAt(path string, line, col int) sarifLocation {
 	var loc sarifLocation
-	loc.PhysicalLocation.ArtifactLocation.URI = uri
+	// String percent-encodes, and prefixes ./ where a colon would read as a scheme.
+	loc.PhysicalLocation.ArtifactLocation.URI = (&url.URL{Path: path}).String()
 	loc.PhysicalLocation.Region.StartLine = line
 	loc.PhysicalLocation.Region.StartColumn = col
 	return loc
