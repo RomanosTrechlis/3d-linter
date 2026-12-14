@@ -18,10 +18,11 @@ One product, one engine, many surfaces — each surface is a top-level folder wr
 |---|---|
 | [`cli/`](cli/) | The `3dl` Go CLI — the whole engine lives here; every other surface is a thin wrapper |
 | [`github-action/`](github-action/) | Composite GitHub Action running the gate with inline PR annotations |
+| [`gitlab/`](gitlab/) | GitLab CI recipe: the gate on merge requests, plus a SARIF report |
 | [`website/`](website/) | Static site explaining the tool (no build step — deploy the folder as-is) |
 | [`docs/`](docs/) | [The product spec](docs/SPEC.md) — the behavioral contract the code implements |
 
-Future surfaces (`gitlab/`, `jenkins/`) land as sibling folders wrapping the same binary — SARIF/JSON output already covers most of what they need. pre-commit needs no folder: a local hook runs `3dl check --staged` ([recipe](cli/README.md#as-a-pre-commit-hook)).
+Future surfaces (`jenkins/`) land as sibling folders wrapping the same binary — SARIF/JSON output already covers most of what they need. pre-commit needs no folder: a local hook runs `3dl check --staged` ([recipe](cli/README.md#as-a-pre-commit-hook)).
 
 ## Quickstart
 
