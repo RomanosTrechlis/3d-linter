@@ -125,10 +125,11 @@ func Readable(info os.FileInfo) bool {
 	return info.Mode().IsRegular() && info.Size() <= maxFileSize
 }
 
-// IsGlossary reports whether name is a glossary file. Glossary files are
-// never scanned: they list the avoided words by definition.
+// IsGlossary reports whether name is a glossary file: .glossary.yml, or any
+// *.glossary.yml as Contextive names them (F3). Glossary files are never
+// scanned: they list the avoided words by definition.
 func IsGlossary(name string) bool {
-	return name == ".glossary.yml" || name == ".glossary.yaml"
+	return strings.HasSuffix(name, ".glossary.yml") || strings.HasSuffix(name, ".glossary.yaml")
 }
 
 // Walk scans the tree rooted at root and returns the Model.

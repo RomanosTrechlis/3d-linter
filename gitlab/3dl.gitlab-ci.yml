@@ -1,0 +1,35 @@
+# 3D-Linter vocabulary gate for GitLab merge request pipelines (F12).
+# Copy these jobs into .gitlab-ci.yml, or include this file (see README.md).
+
+variables:
+  THREEDL_VERSION: v1 # a module version for go install: v1 (latest v1.x) or an exact tag
+
+.3dl:
+  image: golang:1.24
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: 0 # full history, so the merge base is present
+  before_script:
+    - go install "github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@${THREEDL_VERSION}"
+
+# The gate: fails the pipeline on Findings and lists them in the job log.
+3dl:
+  extends: .3dl
+  script:
+    - 3dl check --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+
+# The report: Findings in the merge request's security widget and the
+# Vulnerability Report (GitLab Ultimate, 19.2+). GitLab ingests SARIF only from
+# a job that succeeds, so this job passes on Findings (exit 1) and fails only
+# on an error (exit 2). Without Ultimate the SARIF is kept as a plain artifact.
+3dl-sarif:
+  extends: .3dl
+  script:
+    - code=0
+    - 3dl check --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --format sarif > gl-3dl.sarif || code=$?
+    - test "$code" -le 1
+  artifacts:
+    when: always
+    reports:
+      sarif: gl-3dl.sarif

@@ -26,7 +26,8 @@
 - v1.3.0 (Dec 2026): SARIF leaves out suppressed Findings by default (`--sarif-suppressed` keeps them), and the Action takes `output-file`. `v1` points at it.
 - CI is cost-guarded: Linux only on push and PR; the Windows and macOS golden check runs only on `v*` tags and manual dispatch. Both workflows have job timeouts and concurrency groups.
 - Project name is still an open item (SPEC §8) — needs settling before the GitHub Action can be published to the Marketplace.
-- Deliberately not yet built: Contextive import, tree-sitter declaration awareness, `3dl fix`, the GitLab recipe, IDE surface, Advisor (AI) features.
+- Contextive glossaries (F3): any `*.glossary.yml` in Contextive's format is read, with `avoid`/`allow`/`reason`/`scope` added to its terms; one glossary per folder. GitLab CI recipe (F12) in `gitlab/`: gate job plus a SARIF report job. Unreleased.
+- Deliberately not yet built: tree-sitter declaration awareness, `3dl fix`, IDE surface, Advisor (AI) features.
 
 ---
 *Maintained for the workspaces dashboard. Update the fields above when project state changes.*

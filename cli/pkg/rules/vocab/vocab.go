@@ -73,15 +73,25 @@ func Load(path, dir string) (*Glossary, error) {
 		return nil, err
 	}
 	g := &Glossary{Dir: dir, Path: path}
-	dec := yaml.NewDecoder(strings.NewReader(string(data)))
-	dec.KnownFields(true)
-	if err := dec.Decode(g); err != nil {
-		return nil, fmt.Errorf("%s: %v", path, err)
+	var probe struct {
+		Contexts, Imports yaml.Node
+	}
+	_ = yaml.Unmarshal(data, &probe) // a malformed file fails in the strict decode below
+	if probe.Contexts.Kind != 0 || probe.Imports.Kind != 0 {
+		if err := loadContextive(data, g); err != nil {
+			return nil, fmt.Errorf("%s: %v", path, err)
+		}
+	} else {
+		dec := yaml.NewDecoder(strings.NewReader(string(data)))
+		dec.KnownFields(true)
+		if err := dec.Decode(g); err != nil {
+			return nil, fmt.Errorf("%s: %v", path, err)
+		}
 	}
 	index := avoidIndex(g.Terms)
 	for i, t := range g.Terms {
 		if strings.TrimSpace(t.Use) == "" {
-			return nil, fmt.Errorf("%s: terms[%d] is missing `use`", path, i)
+			return nil, fmt.Errorf("%s: terms[%d] is missing `use` (`name` in a Contextive glossary)", path, i)
 		}
 		for _, w := range t.Avoid {
 			k := scan.Key(w)
@@ -105,6 +115,62 @@ func Load(path, dir string) (*Glossary, error) {
 		}
 	}
 	return g, nil
+}
+
+// contextiveFile is Contextive's glossary format (F3): contexts of terms keyed
+// by `name`. Our keys (avoid, allow, reason, scope) may be added to its terms;
+// Contextive's own keys are read and ignored, except definition.
+type contextiveFile struct {
+	Imports  []string `yaml:"imports"`
+	Contexts []struct {
+		Name                  string         `yaml:"name"`
+		DomainVisionStatement string         `yaml:"domainVisionStatement"`
+		Meta                  map[string]any `yaml:"meta"`
+		Paths                 []string       `yaml:"paths"`
+		Terms                 []struct {
+			Name       string         `yaml:"name"`
+			Definition string         `yaml:"definition"`
+			Examples   []string       `yaml:"examples"`
+			Aliases    []string       `yaml:"aliases"`
+			Meta       map[string]any `yaml:"meta"`
+			Avoid      []string       `yaml:"avoid"`
+			Allow      []string       `yaml:"allow"`
+			Reason     string         `yaml:"reason"`
+			Scope      *Scope         `yaml:"scope"`
+		} `yaml:"terms"`
+	} `yaml:"contexts"`
+}
+
+// loadContextive fills g's Terms from a Contextive glossary. Aliases stay
+// allowed: Contextive means words used interchangeably, not words to avoid.
+func loadContextive(data []byte, g *Glossary) error {
+	var f contextiveFile
+	dec := yaml.NewDecoder(strings.NewReader(string(data)))
+	dec.KnownFields(true) // a misspelt avoid must fail, not silently gate nothing
+	if err := dec.Decode(&f); err != nil {
+		return err
+	}
+	if len(f.Imports) > 0 {
+		g.Warnings = append(g.Warnings, fmt.Sprintf(
+			"%s: imports are not followed — 3dl reads only the glossaries in the repo, each for its own folder", g.Path))
+	}
+	avoids := 0
+	for _, c := range f.Contexts {
+		if len(c.Paths) > 0 {
+			g.Warnings = append(g.Warnings, fmt.Sprintf(
+				"%s: context %q: paths are ignored — the glossary applies to its own folder; use scope to narrow it", g.Path, c.Name))
+		}
+		for _, t := range c.Terms {
+			g.Terms = append(g.Terms, Term{Use: t.Name, Avoid: t.Avoid, Allow: t.Allow,
+				Definition: t.Definition, Reason: t.Reason, Scope: t.Scope})
+			avoids += len(t.Avoid)
+		}
+	}
+	if avoids == 0 {
+		g.Warnings = append(g.Warnings, fmt.Sprintf(
+			"%s: Contextive glossary with no avoid words, so it flags nothing — add `avoid: [...]` to a term", g.Path))
+	}
+	return nil
 }
 
 // phraseProblem says why an allowed phrase of t cannot do what it says, or "".
@@ -183,9 +249,20 @@ func Discover(root string) ([]*Glossary, error) {
 		gs = append(gs, g)
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
 	// Deepest first, so the nearest ancestor wins when assigning files.
 	sort.SliceStable(gs, func(i, j int) bool { return len(gs[i].Dir) > len(gs[j].Dir) })
-	return gs, err
+	seen := map[string]string{}
+	for _, g := range gs {
+		// Only the first would own the folder's files; the other would be dead.
+		if other, ok := seen[g.Dir]; ok {
+			return nil, fmt.Errorf("two glossaries in one folder: %s and %s — keep one per folder", other, g.Path)
+		}
+		seen[g.Dir] = g.Path
+	}
+	return gs, nil
 }
 
 type hit struct {

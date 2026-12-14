@@ -205,22 +205,41 @@
       enough history to contain that: on a shallow clone, lines the change never touched can be reported. An
       empty <code>BASE</code> gates the whole tree.
     </p>
-    <p class="note">GitLab CI, for merge request pipelines:</p>
-<pre><code><span class="c-key">vocabulary:</span>
+    <h2 class="sub">GitLab CI</h2>
+    <p class="note">
+      Copy <a href="https://github.com/RomanosTrechlis/3d-linter/blob/master/gitlab/3dl.gitlab-ci.yml">the recipe</a>
+      into your <code>.gitlab-ci.yml</code>. It runs two jobs on merge request pipelines: the gate, which
+      fails on Findings, and a SARIF report. GitLab Ultimate shows the report’s Findings in the merge
+      request; it reads SARIF only from a job that passes, so that job fails only on an error.
+    </p>
+<pre><code><span class="c-key">.3dl:</span>
   <span class="c-key">image:</span> golang:1.24
   <span class="c-key">rules:</span>
     - <span class="c-key">if:</span> $CI_PIPELINE_SOURCE == "merge_request_event"
   <span class="c-key">variables:</span>
     <span class="c-key">GIT_DEPTH:</span> 0 <span class="c-com"># full history, for the merge base</span>
-  <span class="c-key">script:</span>
+  <span class="c-key">before_script:</span>
     - go install github.com/RomanosTrechlis/3d-linter/cli/cmd/3dl@v1
-    - 3dl check --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --format sarif &gt; 3dl.sarif
+
+<span class="c-key">3dl:</span>
+  <span class="c-key">extends:</span> .3dl
+  <span class="c-key">script:</span>
+    - 3dl check --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+
+<span class="c-key">3dl-sarif:</span>
+  <span class="c-key">extends:</span> .3dl
+  <span class="c-key">script:</span>
+    - code=0
+    - 3dl check --diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --format sarif &gt; gl-3dl.sarif || code=$?
+    - test "$code" -le 1 <span class="c-com"># exit 1 is Findings, 2 an error</span>
   <span class="c-key">artifacts:</span>
     <span class="c-key">when:</span> always
-    <span class="c-key">paths:</span> [3dl.sarif]</code></pre>
+    <span class="c-key">reports:</span>
+      <span class="c-key">sarif:</span> gl-3dl.sarif</code></pre>
     <p class="note">
       Here <code>BASE</code> is <code>CI_MERGE_REQUEST_DIFF_BASE_SHA</code>, the commit the merge request’s diff
       starts from. In merged results pipelines, use <code>CI_MERGE_REQUEST_TARGET_BRANCH_SHA</code> instead.
+      Without Ultimate, drop <code>3dl-sarif</code>.
     </p>
     <nav class="pager" aria-label="Previous and next page">
       <a rel="prev" href="output.html">← Output formats</a>
