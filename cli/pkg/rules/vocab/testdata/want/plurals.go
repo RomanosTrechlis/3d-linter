@@ -1,7 +1,9 @@
 package fixture
 
-var user User       // want "user" "User"
-var users []User    // want "users" "User"
+var user User       // a referenced type is not a Finding (F8). want "user"
+var users []User    // want "users"
+type User int       // want "User"
+type Users []User   // want "Users"
 var categories int  // want "categories"
 var category int    // want "category"
 var boxes int       // want "boxes"

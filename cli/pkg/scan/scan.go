@@ -1,6 +1,6 @@
 // Package scan walks a source tree and extracts word-level tokens from
-// identifiers and prose (F4). Language-agnostic regex extraction — tree-sitter
-// declaration awareness (F8) is the v1 upgrade behind this same model.
+// identifiers and prose (F4). Language-agnostic regex extraction; in Go files,
+// declaration awareness (F8, decl.go) drops names that are only referenced.
 package scan
 
 import (
@@ -199,6 +199,11 @@ func scanFile(rel string, data []byte, opt Options) File {
 		// A literal still open at end of file is likelier a misread opener than
 		// a real one: mask line by line instead of hiding every later line.
 		f = scanLines(rel, lines, &masker{}, mask)
+	}
+	if mk.lang == "go" {
+		if refs, ok := goReferences(data); ok {
+			f.Tokens = dropRefs(f.Tokens, refs)
+		}
 	}
 	return f
 }

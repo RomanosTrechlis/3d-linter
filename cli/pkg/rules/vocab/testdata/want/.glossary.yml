@@ -47,3 +47,6 @@ terms:
   - use: routine
     avoid: [subroutine]
     allow: ["callback subroutine"]
+# F8: declaration-aware scanning (decl.go).
+  - use: account
+    avoid: [client, customer]
