@@ -30,7 +30,7 @@ Priorities: **M** (v0 — implemented) / **S** (v1) / **A** (Advisor, paid) / **
 ### 4.1 Glossary
 - **F1 (M)** `.glossary.yml` at repo root (path configurable): list of Terms (`use`, `avoid[]`, `definition?`, `reason?`), plus global `scope` (include/exclude globs) and per-term `scope` overrides.
 - **F2 (M)** Multiple glossaries per repo (monorepo: nearest-ancestor glossary wins per file).
-- **F3 (S)** Import/compat: read Contextive's glossary YAML — don't force teams that have one to migrate. Our additions (`avoid`, `reason`, `scope`) layer on top.
+- **F3 (S)** Import/compat: read Contextive's glossary YAML — don't force teams that have one to migrate. Our additions (`avoid`, `allow`, `reason`, `scope`) layer on top. Any `*.glossary.yml` with top-level `contexts`/`imports` is read as Contextive: term `name` is `use`, `aliases` stay allowed (Contextive means interchangeable words), `imports` are not followed and context `paths` are ignored, with warnings. One glossary per folder.
 
 ### 4.2 The scanner (deterministic core)
 - **F4 (M)** Token extraction: identifiers split on `camelCase` / `snake_case` / `kebab-case` / `PascalCase`; prose words in comments, strings (opt-in), and Markdown. Language-agnostic regex extraction in v0 — no per-language AST yet. Changelogs are not scanned in any mode, as they record the past and legitimately name avoid words: a base name of `CHANGELOG`, `CHANGES`, `HISTORY`, `NEWS`, `RELEASES`, `RELEASE-NOTES` or `RELEASE_NOTES` (any casing) with no extension or a prose one (`.md`, `.markdown`, `.rst`, `.txt`, `.adoc`).

@@ -55,7 +55,7 @@ There is no remote `repo:` entry for this repository: pre-commit builds a Go hoo
 
 ## The glossary
 
-`.glossary.yml` (or `.glossary.yaml`), discovered anywhere in the tree. In a monorepo, the **nearest ancestor** glossary owns a file — each project can keep its own language.
+`.glossary.yml` (or `.glossary.yaml`), discovered anywhere in the tree. In a monorepo, the **nearest ancestor** glossary owns a file — each project can keep its own language. One glossary per folder: two side by side are an error.
 
 ```yaml
 scope:                      # optional, relative to this glossary's folder
@@ -81,6 +81,18 @@ Words inside one of your own canonical `use` terms are never flagged: with `use:
 **Write avoid words in singular.** `user` also matches `users`, but an avoid word is never reduced: `avoid: [news]` matches `news` only, not the unrelated `new`. When an avoid word ends in `s`, `3dl` prints a warning on stderr (your report on stdout is unaffected). Plural expansion is English-only (`s`/`es`/`ies`); for other languages list the plural forms you want.
 
 **A reserved word is never flagged in its own language.** If you avoid a word that a language reserves (`switch`, `lambda`, `class`), a bare occurrence of it is not a Finding in that language's files: it is syntax, and nobody can rename it. `3dl` ships the hard reserved words of Go, TypeScript/JavaScript, Python, Java and C#, including C#'s predefined type names (`int`, `string`, `object`); contextual words (`record`, `type`, `match`, `var`) and builtins (`error`, `list`, Go's `string`) are not on the lists, so avoiding them still works. A file's language comes from its extension only (`.go`, `.ts .tsx .js .jsx .mjs .cjs`, `.py`, `.java`, `.cs`), and Markdown code fences stay prose. The spelling is compared as written, so Go's `Switch` and Python's `none` are identifiers and still flagged, and so are sub-words of an identifier (`switchMode`) and names with `_` or `$` attached (`lambda_`, `$class`). The exemption holds in comments too, because the scanner cannot tell comments from code. When an avoid word is a reserved word of a language your repo contains, `3dl` prints a warning on stderr: `avoid "lambda" is a Python reserved word — it is not flagged in .py files`. When the exempt word is another form of the avoid word, the warning names it: `"params" (a form of avoid "param") is a C# reserved word — it is not flagged in .cs files`, while `param` stays flagged. There is nothing to configure.
+
+**Contextive glossaries are read as is.** Any `*.glossary.yml` (or `.yaml`) with `contexts:` at the top, as [Contextive](https://contextive.tech) writes them, is a glossary: each term's `name` is its `use`, and its `definition` is kept. Add `avoid` (and `allow`, `reason`, `scope` if you want them) to the terms you want enforced; a Contextive glossary with no avoid words flags nothing and `3dl` warns about it. `aliases` are never flagged, because Contextive means words used interchangeably. `examples`, `meta` and `domainVisionStatement` are read and ignored; `imports` are not followed and a context's `paths` are ignored, each with a warning, since a glossary covers its own folder. Any other field is an error, as in `.glossary.yml`.
+
+```yaml
+contexts:
+  - name: Shipping
+    terms:
+      - name: Cargo
+        definition: Goods carried by a ship.
+        aliases: [freight]  # fine to use
+        avoid: [load]       # flagged, as in .glossary.yml
+```
 
 **Multi-word avoid terms match identifiers only.** `avoid: [end user]` flags `endUser` and `end_user`, but not the two separate words "end user" in a comment or doc; `3dl` warns on stderr when an avoid term has several words. An empty avoid word is a glossary error.
 

@@ -60,7 +60,8 @@
   <main id="main">
     <h1>Writing a glossary</h1>
     <p class="note">
-      A glossary is a <code>.glossary.yml</code> (or <code>.glossary.yaml</code>) file in your repo. It lists
+      A glossary is a <code>.glossary.yml</code> (or <code>.glossary.yaml</code>) file in your repo, or a
+      <a href="#contextive">Contextive glossary</a>. It lists
       <code>terms</code>, the words your team agreed on, and optionally a <code>scope</code>. A term needs
       <code>use</code>; its other fields are optional. A misspelled field is an error (exit 2).
     </p>
@@ -270,6 +271,36 @@ signup.go:1:5: "user" is on the avoid list — use "practitioner" [vocab]
       symlink support (<code>core.symlinks</code>); without it the link is checked out as a text file that
       does not load.
     </p>
+
+    <h2 class="sub" id="contextive">Contextive glossaries</h2>
+    <p class="note">
+      A <a href="https://contextive.tech">Contextive</a> glossary is read as is: any file named
+      <code>*.glossary.yml</code> (or <code>.yaml</code>), such as <code>shipping.glossary.yml</code>. Each
+      term’s <code>name</code> is its <code>use</code>, and you add <code>avoid</code>, and optionally
+      <code>allow</code>, <code>reason</code> and <code>scope</code>, to the terms you want enforced. Its
+      <code>aliases</code> are never flagged: Contextive means words used interchangeably, not words to avoid.
+    </p>
+<figure class="example" data-example="contextive">
+<p class="file-name">shipping.glossary.yml</p>
+<pre data-file="shipping.glossary.yml"><code><span class="c-key">contexts:</span>
+  - <span class="c-key">name:</span> Shipping
+    <span class="c-key">terms:</span>
+      - <span class="c-key">name:</span> Cargo
+        <span class="c-key">definition:</span> Goods carried by a ship.
+        <span class="c-key">aliases:</span> [freight]
+        <span class="c-key">avoid:</span> [load]</code></pre>
+<p class="file-name">port.go</p>
+<pre data-file="port.go"><code>var freight, loads int</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">port.go:1:14: "loads" is on the avoid list — use "Cargo": Goods carried by a ship. [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+</figure>
+    <ul class="checks notes">
+      <li>A folder holds one glossary: a <code>.glossary.yml</code> and a <code>shipping.glossary.yml</code> side by side are an error.</li>
+      <li><code>imports</code> are not followed and a context’s <code>paths</code> are ignored, each with a warning: a glossary covers its own folder, and <code>scope</code> narrows it.</li>
+      <li>A Contextive glossary with no <code>avoid</code> words flags nothing, and <code>3dl</code> warns about it.</li>
+    </ul>
 
     <h2 class="sub">Choosing avoid words</h2>
     <p class="note">

@@ -254,7 +254,7 @@ shipping/label.go:1:5: "parcel" is on the avoid list — use "shipment" [vocab]
 
     <h2 class="sub">Fits what you already run</h2>
     <ul class="checks">
-      <li><b>Using Contextive?</b> Keep it. Contextive teaches the language in your editor; 3D-Linter enforces it at the gate. Glossary import is on the roadmap so one file can feed both.</li>
+      <li><b>Using Contextive?</b> Keep it. Contextive teaches the language in your editor; 3D-Linter enforces it at the gate. <code>3dl</code> reads Contextive’s <code>*.glossary.yml</code> files, so one file feeds both: add <code>avoid</code> to the terms you want enforced (<a href="glossary.html#contextive">how</a>).</li>
       <li><b>Using Vale?</b> Different job: Vale lints prose style in docs. 3D-Linter lints domain vocabulary everywhere — identifiers included.</li>
       <li><b>Using an AI reviewer?</b> Also fine. It suggests; this gate decides. A blocking check must give the same verdict every run — that's the whole design.</li>
     </ul>
