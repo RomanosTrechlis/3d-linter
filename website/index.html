@@ -128,7 +128,7 @@
   - <span class="c-key">use:</span> practitioner
     <span class="c-key">avoid:</span> [user]</code></pre>
 <p class="file-name">passport.go</p>
-<pre data-file="passport.go"><code>id := user.ID <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> passport API field</span></code></pre>
+<pre data-file="passport.go"><code>user := passport.Get() <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> named after the passport API</span></code></pre>
 <p class="command">$ 3dl check .</p>
 <pre data-run="3dl check ." data-exit="0">No findings. (1 suppressed)</pre>
 <p class="outcome">✓ pass · exit 0</p>

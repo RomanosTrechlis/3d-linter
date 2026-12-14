@@ -3,7 +3,7 @@ More about user. want "user"
 """
 x = """a user
 user
-last user""" + user  # want "user"
+last user"""  # a user after the string. want "user"
 y = r'''user
 user'''
 z = f"""user {user}
@@ -16,7 +16,7 @@ def f():
     ends with user"""  # want "user"
     w = """user
     user"""
-    return user  # want "user"
+    return w  # a user after the string. want "user"
 
 
 class C:
@@ -27,4 +27,4 @@ class C:
 # user """ in a comment opens no string  # want "user"
 v = """user
 user"""
-tail = user  # want "user"
+user = 1  # want "user"

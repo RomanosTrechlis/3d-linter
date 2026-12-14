@@ -27,7 +27,7 @@ func TestEdgeCaseInputs(t *testing.T) {
 			code:  1, out: []string{"a.go:2:6:"}},
 		{name: "two allows on one line suppress both",
 			files: map[string]string{".glossary.yml": "terms:\n  - use: practitioner\n    avoid: [user, client]\n",
-				"a.go": "x := user + client // 3dl:allow user -- field a 3dl:allow client -- field b\n"},
+				"a.go": "var user, client int // 3dl:allow user -- field a 3dl:allow client -- field b\n"},
 			out: []string{"No findings. (2 suppressed)"}},
 	}
 	for _, c := range cases {

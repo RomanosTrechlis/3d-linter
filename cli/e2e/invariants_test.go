@@ -149,7 +149,7 @@ func mutate(r *rand.Rand, files map[string]string) map[string]string {
 			case 0:
 				lines = slices.Insert(lines, i, randLine(r)+"\n")
 			case 1:
-				lines = slices.Insert(lines, i, "x := user // 3dl:allow user -- legacy\n")
+				lines = slices.Insert(lines, i, "type user int // 3dl:allow user -- legacy\n")
 			case 2:
 				if i < len(lines) {
 					lines[i] = randLine(r) + "\n"

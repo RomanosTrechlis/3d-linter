@@ -202,8 +202,8 @@ run.py:2:1: "lambda" is on the avoid list — use "handler" [vocab]
 2 finding(s)</pre>
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
-    <h2 class="sub" id="declarations">Go: names you declare, not names you use</h2>
-    <p class="note">In Go code, a word is flagged only where a name is declared: a type, function, method, variable, constant, parameter, field, label or import name. <code>http.Client</code> and <code>req.Header</code> belong to another package, so using them passes; the field you named <code>Client</code> does not. Comments are still read in full. A file that does not parse is scanned as before. Other languages still flag every occurrence, for now.</p>
+    <h2 class="sub" id="declarations">Names you declare, not names you use</h2>
+    <p class="note">In Go, TypeScript/JavaScript, Python, Java and C# code, a word is flagged only where a name is declared: a type, class, function, method, variable, constant, parameter, field, property, label or import alias (in Python, also an attribute set on <code>self</code>). <code>http.Client</code> and <code>req.Header</code> belong to another library, so using them passes; the field you named <code>Client</code> does not. Comments and docstrings are still read in full. A file with a syntax error is scanned as before, every occurrence counted.</p>
     <figure class="example" data-example="declarations">
 <p class="file-name">.glossary.yml</p>
 <pre data-file=".glossary.yml"><code>terms:

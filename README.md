@@ -39,7 +39,7 @@ This repo gates itself: [.glossary.yml](.glossary.yml) holds the project's own d
 
 **v1.0.0** — every "M" requirement in [docs/SPEC.md](docs/SPEC.md) (the spec's v0 scope): glossary loading (multiple per repo, nearest ancestor wins), regex token scanner, diff-only gating, reasoned suppressions, `text|json|sarif|github` output, GitHub Action, golden-output determinism test. Home: [github.com/RomanosTrechlis/3d-linter](https://github.com/RomanosTrechlis/3d-linter). The project name itself is still open item 1 — settle it before the Action is published, since marketplace renames are painful.
 
-Deliberately **not** built yet, per the spec's priority ladder: Contextive import (F3), declaration awareness (F8) beyond Go, `3dl fix` (F9), the GitLab recipe (F12), IDE surface (F13), and everything Advisor (F14–F17).
+Deliberately **not** built yet, per the spec's priority ladder: Contextive import (F3), `3dl fix` (F9), the GitLab recipe (F12), IDE surface (F13), and everything Advisor (F14–F17).
 
 ## Development
 

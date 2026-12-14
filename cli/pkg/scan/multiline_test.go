@@ -45,7 +45,7 @@ func tick(s string) string { return strings.ReplaceAll(s, "§", "`") }
 // "unterminated" cases keep every line after the opener: likelier a misread.
 var multilineCases = []mlCase{
 	// Go: backtick raw strings.
-	{"go raw string", "x.go", tick("package p\n\nvar a = §mask\n\tmask \"mask\" 'mask' mask // mask\nmask§; var keep = 1 // keep\nvar keep = 1\n")},
+	{"go raw string", "x.go", tick("package p\n\nvar a = §mask\n\tmask \"mask\" 'mask' mask // mask\nmask§ + keep // keep\nvar keep = 1\n")},
 	{"go two raw strings in a row", "x.go", tick("a := §mask\nmask§ + §mask\nmask§ + keep\nkeep()\n")},
 	{"go // inside a string does not start a comment", "x.go", tick("var u = \"http://mask\" + §mask\nmask§ + keep\n")},
 	{"go backtick in a comment opens nothing", "x.go", tick("// keep §go test\nvar keep = 1\nvar s = §mask\nmask§\nkeep()\n")},
