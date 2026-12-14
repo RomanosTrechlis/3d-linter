@@ -62,6 +62,9 @@ type runOpts struct {
 	strings  bool   // scan string literals (F4 opt-in)
 	// sarifSuppressed keeps suppressed Findings in SARIF output.
 	sarifSuppressed bool
+	// streamAbove: past this many files read, each file is matched as it is
+	// scanned instead of the whole tree's tokens being held at once (#35).
+	streamAbove int
 }
 
 // run wires scan → packs → engine for a tree. Shared by check, audit, and the
@@ -107,7 +110,8 @@ func run(dir string, o runOpts) (engine.Result, error) {
 		// N3: a PR touching 3 files reads 3 files, not the whole repo.
 		opt.Only = func(rel string) bool { return changed[rel] != nil }
 	}
-	model, err := scan.Walk(abs, opt)
+	packs := []engine.Pack{vocab.New(gs)}
+	res, model, err := engine.RunTree(abs, opt, changed, packs, o.streamAbove)
 	if err != nil {
 		return engine.Result{}, err
 	}
@@ -119,7 +123,7 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	for _, w := range slices.Compact(reserved) { // glossaries may avoid the same word
 		fmt.Fprintln(os.Stderr, "3dl: warning:", w)
 	}
-	return engine.Run(model, changed, []engine.Pack{vocab.New(gs)}), nil
+	return res, nil
 }
 
 // render prints res. GitHub code scanning ignores a SARIF suppression and opens
@@ -195,6 +199,7 @@ func addCommonFlags(c *cobra.Command, o *runOpts, format *string) {
 	c.Flags().StringVar(&o.glossary, "glossary", "", "use one specific glossary file instead of discovery")
 	c.Flags().BoolVar(&o.strings, "strings", false, "also scan string literal contents (off by default)")
 	c.Flags().StringVar(format, "format", "text", "output format: text|json|sarif|github")
+	c.Flags().IntVar(&o.streamAbove, "stream-above", 10000, "past this many files, match each file as it is scanned to keep memory flat (same output)")
 	c.Flags().BoolVar(&o.sarifSuppressed, "sarif-suppressed", false, "keep suppressed Findings in SARIF output (GitHub code scanning shows them as open alerts)")
 }
 

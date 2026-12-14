@@ -20,7 +20,7 @@ $ cd cli && go build -o 3dl ./cmd/3dl
 | `3dl audit [path]` | Full-repo scan, advisory — always exits 0 (`--gate` to enforce) | 0 |
 | `3dl init [path]` | Scaffold a starter `.glossary.yml` + GitHub Actions workflow | — |
 
-Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE` (skip discovery, use one file) · `--strings` (also scan string literal contents — off by default) · `--sarif-suppressed` (keep suppressed Findings in SARIF — off by default).
+Flags for `check`/`audit`: `--format text|json|sarif|github` · `--glossary FILE` (skip discovery, use one file) · `--strings` (also scan string literal contents — off by default) · `--sarif-suppressed` (keep suppressed Findings in SARIF — off by default) · `--stream-above N` (past N files read, match each file as it is scanned so memory stays flat; same output — default 10000).
 
 ## Findings and output formats
 

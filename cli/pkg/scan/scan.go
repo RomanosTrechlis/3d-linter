@@ -9,7 +9,10 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 )
@@ -17,7 +20,7 @@ import (
 // Model is the parsed source tree every Rule Pack consumes (spec §6).
 type Model struct {
 	Root  string
-	Files []File
+	Files []File // empty when Stream handed the files out one by one
 	// Languages is the scan.Language of every file the walk visits, including
 	// files diff-only mode skips reading (non-empty languages only).
 	Languages map[string]bool
@@ -130,8 +133,19 @@ func IsGlossary(name string) bool {
 
 // Walk scans the tree rooted at root and returns the Model.
 func Walk(root string, opt Options) (*Model, error) {
-	m := &Model{Root: root, Languages: map[string]bool{}}
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	m, _, err := Stream(root, opt, -1, nil)
+	return m, err
+}
+
+// Stream is Walk for large trees: when more than above files are to be read,
+// each scanned file is handed to each instead of kept in Model.Files, so the
+// tokens of the whole tree are never held at once. each runs concurrently and
+// in no set order. streamed reports which way the files went.
+func Stream(root string, opt Options, above int, each func(File)) (m *Model, streamed bool, err error) {
+	m = &Model{Root: root, Languages: map[string]bool{}}
+	type entry struct{ path, rel string }
+	var todo []entry // in walk order, so Model.Files keeps a stable order (N1)
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			if path == root {
 				return err // a missing root is a real error, not a skippable file
@@ -164,26 +178,55 @@ func Walk(root string, opt Options) (*Model, error) {
 		if err != nil || !Readable(info) {
 			return nil
 		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil // special or unreadable file — skip, don't abort the scan
-		}
-		if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
-			return nil // binary
-		}
-		f := scanFile(rel, data, opt)
-		if len(f.Tokens) > 0 || len(f.Allows) > 0 {
-			m.Files = append(m.Files, f)
-		}
+		todo = append(todo, entry{path, rel})
 		return nil
 	})
-	return m, err
+	if err != nil {
+		return m, false, err
+	}
+	streamed = each != nil && len(todo) > above
+	var files []File
+	if !streamed {
+		files = make([]File, len(todo))
+	}
+	// Reading and tokenizing is the cost: spread it over every CPU. Each worker
+	// writes only its own slots, so files needs no lock.
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), len(todo)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := int(next.Add(1) - 1); i < len(todo); i = int(next.Add(1) - 1) {
+				data, err := os.ReadFile(todo[i].path)
+				if err != nil {
+					continue // special or unreadable file — skip, don't abort the scan
+				}
+				if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
+					continue // binary
+				}
+				f := scanFile(todo[i].rel, data, opt)
+				if len(f.Tokens) == 0 && len(f.Allows) == 0 {
+					continue
+				}
+				if streamed {
+					each(f)
+				} else {
+					files[i] = f
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	for _, f := range files {
+		if f.Path != "" {
+			m.Files = append(m.Files, f)
+		}
+	}
+	return m, streamed, nil
 }
 
 var (
-	// Letters/marks/digits in any script: a Greek or accented glossary term must
-	// be matchable, and a missed term is a silent false negative.
-	rawTokenRe = regexp.MustCompile(`\p{L}[\p{L}\p{M}\p{N}]*(?:[-_][\p{L}\p{M}\p{N}]+)*`)
 	// The reason may not start with "-" or ">": in `<!-- 3dl:allow x -->` and
 	// `--->` the dashes belong to the comment closer, and "->" is not a reason.
 	allowRe   = regexp.MustCompile(`(?i)3dl:allow\s+([\p{L}\p{N}_-]+)(?:\s+--+([^->].*))?`)
@@ -241,7 +284,7 @@ func scanLines(rel string, lines []string, mk *masker, mask bool) File {
 		if mask {
 			line = mk.line(line)
 		}
-		f.Tokens = append(f.Tokens, tokenize(line, ln)...)
+		f.Tokens = appendTokens(f.Tokens, line, ln)
 	}
 	return f
 }
@@ -273,26 +316,29 @@ func isWordByte(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
 }
 
-func tokenize(line string, ln int) []Token {
-	var out []Token
-	for _, loc := range rawTokenRe.FindAllStringIndex(line, -1) {
-		raw := line[loc[0]:loc[1]]
-		words := splitWords(raw)
+func tokenize(line string, ln int) []Token { return appendTokens(nil, line, ln) }
+
+// appendTokens is tokenize appending to out, so a file's tokens share one slice.
+func appendTokens(out []Token, line string, ln int) []Token {
+	var words []span
+	for start, end := nextRaw(line, 0); start >= 0; start, end = nextRaw(line, end) {
+		raw := line[start:end]
+		words = appendWords(words[:0], raw)
 		if len(words) == 1 {
-			affixed := loc[0] > 0 && isAffix(line[loc[0]-1]) || loc[1] < len(line) && isAffix(line[loc[1]])
-			out = append(out, Token{Text: raw, Key: Key(raw), Line: ln, Col: loc[0] + 1, Affixed: affixed})
+			affixed := start > 0 && isAffix(line[start-1]) || end < len(line) && isAffix(line[end])
+			out = append(out, Token{Text: raw, Key: Key(raw), Line: ln, Col: start + 1, Affixed: affixed})
 			continue
 		}
 		compound := Key(raw)
 		for _, w := range words {
 			out = append(out, Token{
 				Text: raw[w.start:w.end], Key: Key(raw[w.start:w.end]),
-				Line: ln, Col: loc[0] + w.start + 1, Parent: compound,
+				Line: ln, Col: start + w.start + 1, Parent: compound,
 			})
 		}
 		// The compound form catches multi-word avoid terms in identifiers:
 		// avoid "blacklist" must match `black_list` and `blackList`.
-		out = append(out, Token{Text: raw, Key: compound, Line: ln, Col: loc[0] + 1})
+		out = append(out, Token{Text: raw, Key: compound, Line: ln, Col: start + 1})
 	}
 	return out
 }
@@ -300,7 +346,8 @@ func tokenize(line string, ln int) []Token {
 // Words splits s into the words the scanner reads in it, identifiers split.
 func Words(s string) []string {
 	var out []string
-	for _, raw := range rawTokenRe.FindAllString(s, -1) {
+	for start, end := nextRaw(s, 0); start >= 0; start, end = nextRaw(s, end) {
+		raw := s[start:end]
 		for _, w := range splitWords(raw) {
 			out = append(out, raw[w.start:w.end])
 		}
@@ -308,13 +355,75 @@ func Words(s string) []string {
 	return out
 }
 
-// isAffix: the identifier characters rawTokenRe leaves off a word's ends.
+// nextRaw finds the first raw identifier in s at or after byte i and returns
+// its byte span, or -1, -1. A raw identifier is a letter, then letters, marks
+// and digits, then any number of -/_ separators each followed by at least one
+// of those: \p{L}[\p{L}\p{M}\p{N}]*(?:[-_][\p{L}\p{M}\p{N}]+)*. Letters,
+// marks and digits in any script: a Greek or accented glossary term must be
+// matchable, and a missed term is a silent false negative. Hand-written: the
+// regexp was half the scan's CPU.
+func nextRaw(s string, i int) (start, end int) {
+	start = -1
+	for i < len(s) && start < 0 {
+		r, w := decode(s, i)
+		if isLetter(r) {
+			start = i
+		}
+		i += w
+	}
+	if start < 0 {
+		return -1, -1
+	}
+	for {
+		i = skipWordRunes(s, i)
+		if i+1 < len(s) && (s[i] == '-' || s[i] == '_') {
+			if j := skipWordRunes(s, i+1); j > i+1 {
+				i = j
+				continue
+			}
+		}
+		return start, i
+	}
+}
+
+// skipWordRunes advances i past letters, marks and digits.
+func skipWordRunes(s string, i int) int {
+	for i < len(s) {
+		r, w := decode(s, i)
+		if !isLetter(r) && !(r >= utf8.RuneSelf && (unicode.IsMark(r) || unicode.IsNumber(r))) && !(r >= '0' && r <= '9') {
+			return i
+		}
+		i += w
+	}
+	return i
+}
+
+// decode reads the rune at s[i]; invalid UTF-8 reads as one RuneError byte,
+// as in package regexp.
+func decode(s string, i int) (rune, int) {
+	if c := s[i]; c < utf8.RuneSelf {
+		return rune(c), 1
+	}
+	return utf8.DecodeRuneInString(s[i:])
+}
+
+func isLetter(r rune) bool {
+	if r < utf8.RuneSelf {
+		return r|0x20 >= 'a' && r|0x20 <= 'z'
+	}
+	return unicode.IsLetter(r)
+}
+
+// isAffix: the identifier characters nextRaw leaves off a word's ends.
 func isAffix(c byte) bool { return c == '_' || c == '$' }
 
 // Key normalizes a term or token for matching: lowercase, separators removed.
 // Go lowercases Σ to σ even at a word end, so ς is folded to σ too — otherwise
 // "ΧΡΉΣΤΗΣ" and "χρήστης" would never meet.
 func Key(s string) string {
+	if plainKey(s) {
+		return s // already a key: skip the allocations
+	}
 	s = strings.ToLower(s)
 	return keyReplacer.Replace(s)
 }
@@ -323,12 +432,24 @@ func Key(s string) string {
 // dominated scan time.
 var keyReplacer = strings.NewReplacer("-", "", "_", "", " ", "", "ς", "σ")
 
+// plainKey reports whether s is ASCII with no upper case or separators.
+func plainKey(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c >= utf8.RuneSelf || c >= 'A' && c <= 'Z' || c == '-' || c == '_' || c == ' ' {
+			return false
+		}
+	}
+	return true
+}
+
 type span struct{ start, end int }
 
 // splitWords splits an identifier on -/_ separators and camelCase boundaries
 // (getUserName → get, User, Name; HTTPServer → HTTP, Server).
-func splitWords(s string) []span {
-	var out []span
+func splitWords(s string) []span { return appendWords(nil, s) }
+
+// appendWords is splitWords appending to out, so the tokenizer reuses one buffer.
+func appendWords(out []span, s string) []span {
 	start := 0
 	flush := func(end int) {
 		if end > start {

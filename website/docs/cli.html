@@ -224,6 +224,10 @@ staged.go:1:11: "User" is on the avoid list — use "practitioner" [vocab]
         <td>With <code>--format sarif</code>, keep the suppressed Findings in the output. They are left out by default, because <a href="output.html">GitHub code scanning shows them as open alerts</a>.</td>
       </tr>
       <tr>
+        <td><code>--stream-above N</code></td>
+        <td>Past <code>N</code> files read (default 10000), match each file as soon as it is scanned instead of holding the whole tree in memory. The output is the same; only memory use changes.</td>
+      </tr>
+      <tr>
         <td><code>--glossary FILE</code></td>
         <td>Use this one glossary for the whole scan. Without it, <code>3dl</code> finds the glossaries in <code>[path]</code> and below. <code>FILE</code> is relative to where you run the command.</td>
       </tr>
