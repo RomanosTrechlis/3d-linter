@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"sync"
 
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/diff"
 	"github.com/RomanosTrechlis/3d-linter/cli/pkg/scan"
@@ -78,6 +79,14 @@ type Pack interface {
 	Check(m *scan.Model) (findings, suppressed []Finding)
 }
 
+// FilePack is a Pack whose Findings for a file depend on that file alone, so
+// it can match each file as it is scanned. CheckFile must be safe for
+// concurrent use.
+type FilePack interface {
+	Pack
+	CheckFile(f scan.File) (findings, suppressed []Finding)
+}
+
 // Result is a deterministic, sorted run outcome (N1).
 type Result struct {
 	Findings   []Finding `json:"findings"`
@@ -96,6 +105,46 @@ func Run(m *scan.Model, changed diff.LineSet, packs []Pack) Result {
 	sortFindings(res.Findings)
 	sortFindings(res.Suppressed)
 	return res
+}
+
+// RunTree scans root and runs packs on it, like scan.Walk then Run. When more
+// than streamAbove files are read and every pack is a FilePack, each file is
+// matched as soon as it is scanned and its tokens dropped, so memory stays flat
+// on large trees. The Result is the same either way. The Model is returned for
+// its Languages; its Files are empty when streamed.
+func RunTree(root string, opt scan.Options, changed diff.LineSet, packs []Pack, streamAbove int) (Result, *scan.Model, error) {
+	var fps []FilePack
+	for _, p := range packs {
+		if fp, ok := p.(FilePack); ok {
+			fps = append(fps, fp)
+		}
+	}
+	if len(fps) < len(packs) {
+		streamAbove = -1 // a pack needs the whole Model: never stream
+	}
+	var mu sync.Mutex
+	var res Result
+	m, streamed, err := scan.Stream(root, opt, streamAbove, func(f scan.File) {
+		for _, p := range fps {
+			fs, ss := p.CheckFile(f)
+			fs, ss = filter(fs, changed), filter(ss, changed)
+			mu.Lock()
+			res.Findings = append(res.Findings, fs...)
+			res.Suppressed = append(res.Suppressed, ss...)
+			mu.Unlock()
+		}
+	})
+	if err != nil || !streamed {
+		if err == nil {
+			res = Run(m, changed, packs)
+		}
+		return res, m, err
+	}
+	// Packs ran per file in no set order: sorting makes the Result the same as
+	// Run's (N1).
+	sortFindings(res.Findings)
+	sortFindings(res.Suppressed)
+	return res, m, nil
 }
 
 func filter(fs []Finding, changed diff.LineSet) []Finding {

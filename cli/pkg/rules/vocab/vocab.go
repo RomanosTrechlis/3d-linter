@@ -312,50 +312,59 @@ func (p *Pack) Name() string { return "vocab" }
 // Check implements engine.Pack.
 func (p *Pack) Check(m *scan.Model) (findings, suppressed []engine.Finding) {
 	for _, f := range m.Files {
-		gi := p.owner(f.Path)
-		if gi < 0 {
+		fs, ss := p.CheckFile(f)
+		findings = append(findings, fs...)
+		suppressed = append(suppressed, ss...)
+	}
+	return findings, suppressed
+}
+
+// CheckFile implements engine.FilePack: a file's Findings never depend on
+// another file. Safe for concurrent use: it only reads the pack.
+func (p *Pack) CheckFile(f scan.File) (findings, suppressed []engine.Finding) {
+	gi := p.owner(f.Path)
+	if gi < 0 {
+		return nil, nil
+	}
+	g, matcher := p.glossaries[gi], p.matchers[gi]
+	rel := relTo(g.Dir, f.Path)
+	if !g.Scope.Match(rel) {
+		return nil, nil
+	}
+	lang := scan.Language(f.Path)
+	// This file's Findings, by avoid word: index into findings / suppressed.
+	active, allowed := map[groupKey]int{}, map[groupKey]int{}
+	for i, tok := range f.Tokens {
+		h, ok := matcher[tok.Key]
+		if !ok || !h.term.Scope.Match(rel) {
 			continue
 		}
-		g, matcher := p.glossaries[gi], p.matchers[gi]
-		rel := relTo(g.Dir, f.Path)
-		if !g.Scope.Match(rel) {
+		// A bare reserved word is syntax, not vocabulary; sub-words of an
+		// identifier (switchMode) and affixed names (lambda_) stay Findings.
+		if tok.Parent == "" && !tok.Affixed && scan.IsReserved(lang, tok.Text) {
 			continue
 		}
-		lang := scan.Language(f.Path)
-		// This file's Findings, by avoid word: index into findings / suppressed.
-		active, allowed := map[groupKey]int{}, map[groupKey]int{}
-		for i, tok := range f.Tokens {
-			h, ok := matcher[tok.Key]
-			if !ok || !h.term.Scope.Match(rel) {
-				continue
-			}
-			// A bare reserved word is syntax, not vocabulary; sub-words of an
-			// identifier (switchMode) and affixed names (lambda_) stay Findings.
-			if tok.Parent == "" && !tok.Affixed && scan.IsReserved(lang, tok.Text) {
-				continue
-			}
-			if p.partOfUseTerm(gi, f.Tokens, i) || h.allow.words > 0 && h.allow.covers(f.Tokens, i) {
-				continue
-			}
-			fd := engine.Finding{
-				File: f.Path, Use: h.term.Use, Reason: h.term.Reason,
-				Rule: p.Name(),
-			}
-			if fd.Reason == "" {
-				fd.Reason = h.term.Definition
-			}
-			loc := engine.Location{Line: tok.Line, Col: tok.Col, Match: tok.Text}
-			k := groupKey{h.term, h.avoid}
-			switch allow := allowFor(f.Allows, tok); {
-			case allow != nil && allow.Reason != "":
-				loc.Justification = allow.Reason
-				suppressed = merge(suppressed, allowed, k, fd, loc)
-			case allow != nil:
-				loc.Note = "suppression ignored — a reason is required: 3dl:allow " + allow.Word + " -- why"
-				findings = merge(findings, active, k, fd, loc)
-			default:
-				findings = merge(findings, active, k, fd, loc)
-			}
+		if p.partOfUseTerm(gi, f.Tokens, i) || h.allow.words > 0 && h.allow.covers(f.Tokens, i) {
+			continue
+		}
+		fd := engine.Finding{
+			File: f.Path, Use: h.term.Use, Reason: h.term.Reason,
+			Rule: p.Name(),
+		}
+		if fd.Reason == "" {
+			fd.Reason = h.term.Definition
+		}
+		loc := engine.Location{Line: tok.Line, Col: tok.Col, Match: tok.Text}
+		k := groupKey{h.term, h.avoid}
+		switch allow := allowFor(f.Allows, tok); {
+		case allow != nil && allow.Reason != "":
+			loc.Justification = allow.Reason
+			suppressed = merge(suppressed, allowed, k, fd, loc)
+		case allow != nil:
+			loc.Note = "suppression ignored — a reason is required: 3dl:allow " + allow.Word + " -- why"
+			findings = merge(findings, active, k, fd, loc)
+		default:
+			findings = merge(findings, active, k, fd, loc)
 		}
 	}
 	for _, fs := range [][]engine.Finding{findings, suppressed} {

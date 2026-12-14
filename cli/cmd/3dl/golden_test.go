@@ -46,3 +46,11 @@ func TestGolden(t *testing.T) {
 
 // normalize guards against CRLF checkouts mangling the comparison.
 func normalize(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+
+// TestGoldenStreamed: matching each file as it is scanned, as large trees do,
+// gives the same bytes (#35).
+func TestGoldenStreamed(t *testing.T) {
+	defer func(n int) { streamAbove = n }(streamAbove)
+	streamAbove = 0
+	TestGolden(t)
+}

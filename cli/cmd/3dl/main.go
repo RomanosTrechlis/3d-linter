@@ -64,6 +64,10 @@ type runOpts struct {
 	sarifSuppressed bool
 }
 
+// streamAbove is the number of files read past which each file is matched as
+// it is scanned instead of the whole tree's tokens being held at once (#35).
+var streamAbove = 15000
+
 // run wires scan → packs → engine for a tree. Shared by check, audit, and the
 // golden test (N1).
 func run(dir string, o runOpts) (engine.Result, error) {
@@ -107,7 +111,8 @@ func run(dir string, o runOpts) (engine.Result, error) {
 		// N3: a PR touching 3 files reads 3 files, not the whole repo.
 		opt.Only = func(rel string) bool { return changed[rel] != nil }
 	}
-	model, err := scan.Walk(abs, opt)
+	packs := []engine.Pack{vocab.New(gs)}
+	res, model, err := engine.RunTree(abs, opt, changed, packs, streamAbove)
 	if err != nil {
 		return engine.Result{}, err
 	}
@@ -119,7 +124,7 @@ func run(dir string, o runOpts) (engine.Result, error) {
 	for _, w := range slices.Compact(reserved) { // glossaries may avoid the same word
 		fmt.Fprintln(os.Stderr, "3dl: warning:", w)
 	}
-	return engine.Run(model, changed, []engine.Pack{vocab.New(gs)}), nil
+	return res, nil
 }
 
 // render prints res. GitHub code scanning ignores a SARIF suppression and opens
