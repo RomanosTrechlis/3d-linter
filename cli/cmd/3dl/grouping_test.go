@@ -18,8 +18,8 @@ func TestJSONCarriesLocations(t *testing.T) {
 	put(t, dir, ".glossary.yml", avoidUser)
 	put(t, dir, "a.go", "// user\n"+
 		"var users int\n"+
-		"x := user // 3dl:allow user -- legacy API field\n"+
-		"y := userID // 3dl:allow user -- legacy API field\n")
+		"type user int // 3dl:allow user -- legacy API field\n"+
+		"type userID int // 3dl:allow user -- legacy API field\n")
 
 	res, err := run(dir, runOpts{})
 	if err != nil {

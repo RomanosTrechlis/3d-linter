@@ -95,7 +95,7 @@ func run(dir string, o runOpts) (engine.Result, error) {
 			fmt.Fprintln(os.Stderr, "3dl: warning:", w)
 		}
 	}
-	opt := scan.Options{Strings: o.strings}
+	opt := scan.Options{Strings: o.strings, Declarations: true}
 	var changed diff.LineSet
 	switch {
 	case o.staged:

@@ -68,7 +68,7 @@ func TestWantFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := scan.Walk(root, scan.Options{})
+	m, err := scan.Walk(root, scan.Options{Declarations: true})
 	if err != nil {
 		t.Fatal(err)
 	}

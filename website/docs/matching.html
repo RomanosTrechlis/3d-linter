@@ -202,6 +202,30 @@ run.py:2:1: "lambda" is on the avoid list — use "handler" [vocab]
 2 finding(s)</pre>
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
+    <h2 class="sub" id="declarations">Names you declare, not names you use</h2>
+    <p class="note">In Go, TypeScript/JavaScript, Python, Java and C# code, a word is flagged only where a name is declared: a type, class, function, method, variable, constant, parameter, field, property, label or import alias (in Python, also an attribute set on <code>self</code>). <code>http.Client</code> and <code>req.Header</code> belong to another library, so using them passes; the field you named <code>Client</code> does not. Comments and docstrings are still read in full. A file with a syntax error is scanned as before, every occurrence counted.</p>
+    <figure class="example" data-example="declarations">
+<p class="file-name">.glossary.yml</p>
+<pre data-file=".glossary.yml"><code>terms:
+  - use: account
+    avoid: [client]</code></pre>
+<p class="file-name">fetch.go</p>
+<pre data-file="fetch.go"><code>package fetch
+
+import "net/http"
+
+type Service struct {
+	Client *http.Client
+}
+
+func (s *Service) do(r *http.Request) {
+	s.Client.Do(r)
+}</code></pre>
+<p class="command">$ 3dl check .</p>
+<pre data-run="3dl check ." data-exit="1">fetch.go:6:2: "Client" is on the avoid list — use "account" [vocab]
+1 finding(s)</pre>
+<p class="outcome">✗ fail · exit 1</p>
+    </figure>
     <h2 class="sub">String contents are skipped</h2>
     <p class="note">Nothing is flagged, because the text inside string literals is not read, including strings that span lines in Go, TypeScript/JavaScript, Python, Java and C#. In other code files only a string’s first line is skipped. Python docstrings are the exception: they are documentation, and are checked.</p>
     <figure class="example" data-example="strings-off">

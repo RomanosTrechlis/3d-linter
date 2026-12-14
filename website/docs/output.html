@@ -82,8 +82,9 @@
     </p>
     <p class="note">
       The same three files are used below. They hold three Findings: <code>user</code> in
-      <code>README.md</code>, <code>user</code> in <code>signup.go</code> (lines 3 and 5, three
-      occurrences), and <code>customer</code> in <code>signup.go</code>, which is
+      <code>README.md</code>, <code>user</code> in <code>signup.go</code> (lines 3 and 5: the
+      declared <code>User</code> and <code>users</code>; the <code>User</code> type that
+      <code>users</code> only refers to is not one, see <a href="matching.html#declarations">declarations</a>), and <code>customer</code> in <code>signup.go</code>, which is
       <a href="suppressions.html">suppressed</a>.
     </p>
 
@@ -173,11 +174,6 @@ Every user starts here.</code></pre>
           "line": 5,
           "col": 11,
           "match": "users"
-        },
-        {
-          "line": 5,
-          "col": 19,
-          "match": "User"
         }
       ]
     }
@@ -331,18 +327,6 @@ Every user starts here.</code></pre>
                 "region": {
                   "startLine": 5,
                   "startColumn": 11
-                }
-              }
-            },
-            {
-              "id": 2,
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "signup.go"
-                },
-                "region": {
-                  "startLine": 5,
-                  "startColumn": 19
                 }
               }
             }

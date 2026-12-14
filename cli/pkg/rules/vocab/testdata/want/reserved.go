@@ -4,7 +4,7 @@ func pick(selector int) {
 	switch selector { // the bare reserved word is never a Finding
 	}
 	// a switch in a comment is quiet too: the scanner cannot tell comments from code
-	switch switchMode { // want "switch"
+	switch switchMode := selector; switchMode { // want "switch"
 	}
 }
 

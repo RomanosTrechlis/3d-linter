@@ -28,8 +28,10 @@ Every Finding at the pinned commits, judged by hand. A Finding is one avoid word
 | book | panic (crash) | realistic | 16 | 7 | 9 | crashes that are not panics: C nulls, servers, UB, aborts, the foreword's memory bugs |
 | **realistic total** | | | **21** | **9** | **12** | **FP rate 57%** |
 | cobra | flag (switch) | probe | 2 | 0 | 2 | Go `switch` in Markdown code fences, in two files |
-| requests | session (client) | probe | 20 | 0 | 20 | `client_cert`, `http.client`, "client error", TLS client certificates, "client code" in docstrings |
+| requests | session (client) | probe | 19 | 0 | 19 | `client_cert`, `http.client` in comments and docs, "client error", TLS client certificates, "client code" in docstrings |
 | book | trait (interface) | probe | 32 | 0 | 32 | API, FFI, ABI, user interface, `LICENSE-APACHE` (2) |
+
+Declaration-aware scanning (F8) left the realistic rate unchanged: none of its false positives were code references to another library. It took one probe Finding (requests `tests/conftest.py`) and the `http.client` uses in requests' code; the rest are in comments, docstrings and docs, which F8 still reads.
 
 `nostarch/` in the Rust book is a print copy of `src/`, so most book Findings appear twice.
 

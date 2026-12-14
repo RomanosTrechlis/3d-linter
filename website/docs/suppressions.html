@@ -85,10 +85,10 @@
   - use: practitioner
     avoid: [user]</code></pre>
 <p class="file-name">profile.go</p>
-<pre data-file="profile.go"><code>id := profile.user <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> passport API field, not ours to rename</span>
-name := user.name</code></pre>
+<pre data-file="profile.go"><code>var user = passport.Get() <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> named after the passport API</span>
+var userName string</code></pre>
 <p class="command">$ 3dl check .</p>
-<pre data-run="3dl check ." data-exit="1">profile.go:2:9: "user" is on the avoid list — use "practitioner" [vocab]
+<pre data-run="3dl check ." data-exit="1">profile.go:2:5: "user" is on the avoid list — use "practitioner" [vocab]
 1 finding(s), 1 suppressed</pre>
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
@@ -104,9 +104,9 @@ name := user.name</code></pre>
   - use: practitioner
     avoid: [user]</code></pre>
 <p class="file-name">profile.go</p>
-<pre data-file="profile.go"><code>id := profile.user <span class="c-com">// 3dl:allow user</span></code></pre>
+<pre data-file="profile.go"><code>var user = passport.Get() <span class="c-com">// 3dl:allow user</span></code></pre>
 <p class="command">$ 3dl check .</p>
-<pre data-run="3dl check ." data-exit="1">profile.go:1:15: "user" is on the avoid list — use "practitioner" [suppression ignored — a reason is required: 3dl:allow user <span class="nowrap">--</span> why] [vocab]
+<pre data-run="3dl check ." data-exit="1">profile.go:1:5: "user" is on the avoid list — use "practitioner" [suppression ignored — a reason is required: 3dl:allow user <span class="nowrap">--</span> why] [vocab]
 1 finding(s)</pre>
 <p class="outcome">✗ fail · exit 1</p>
     </figure>
@@ -124,11 +124,11 @@ name := user.name</code></pre>
   - use: client
     avoid: [customer]</code></pre>
 <p class="file-name">billing.go</p>
-<pre data-file="billing.go"><code>pay(user, customer) <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> vendor field 3dl:allow customer <span class="nowrap">--</span> vendor field</span></code></pre>
+<pre data-file="billing.go"><code>var user, customer = vendor.Pair() <span class="c-com">// 3dl:allow user <span class="nowrap">--</span> vendor field 3dl:allow customer <span class="nowrap">--</span> vendor field</span></code></pre>
 <p class="file-name">export.py</p>
-<pre data-file="export.py"><code>row = data["id"], user  <span class="c-com"># 3dl:allow user <span class="nowrap">--</span> column name in the vendor export</span></code></pre>
+<pre data-file="export.py"><code>user = data["id"]  <span class="c-com"># 3dl:allow user <span class="nowrap">--</span> column name in the vendor export</span></code></pre>
 <p class="file-name">sdk.js</p>
-<pre data-file="sdk.js"><code>init(user); <span class="c-com">/* 3dl:allow user <span class="nowrap">--</span> global set by the SDK */</span></code></pre>
+<pre data-file="sdk.js"><code>let user = init(); <span class="c-com">/* 3dl:allow user <span class="nowrap">--</span> global set by the SDK */</span></code></pre>
 <p class="file-name">migration.md</p>
 <pre data-file="migration.md"><code>The old API calls them users. <span class="c-com">&lt;!-- 3dl:allow users <span class="nowrap">--</span> quotes the old API --&gt;</span></code></pre>
 <p class="command">$ 3dl check .</p>
